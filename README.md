@@ -1,6 +1,6 @@
 # My Codex Plugins
 
-Este repositório reúne dois plugins para o Codex. O `my-feature-workflow` também funciona no Claude Code e oferece rotinas chamadas *skills* para planejar mudanças de software, implementá-las e verificar o resultado pelo fluxo que o usuário percorre. O `rtk-hook` é uma integração opcional com o RTK, ferramenta que filtra a saída de comandos Bash para reduzir o volume de texto enviado ao agente.
+Este repositório reúne dois plugins para o Codex: o `my-feature-workflow`, que também funciona no Claude Code e no Pi, e o `rtk-hook`. O `my-feature-workflow` oferece rotinas chamadas *skills* para planejar mudanças de software, implementá-las e verificar o resultado pelo fluxo que o usuário percorre. O `rtk-hook` é uma integração opcional com o RTK, ferramenta que filtra a saída de comandos Bash para reduzir o volume de texto enviado ao agente. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package, com uma única cópia em `plugins/my-feature-workflow/skills/`.
 
 ## Instalar no Codex
 
@@ -70,12 +70,101 @@ bash scripts/update-plugin-cache.sh
 
 O script altera a versão em `.codex-plugin/plugin.json` e, para plugins listados em `.claude-plugin/marketplace.json`, também em `.claude-plugin/plugin.json`. Em seguida, reinstala o plugin no Codex e no Claude Code e compara os arquivos de cada cache com os da origem. Ele exige os CLIs `codex` e `claude` no `PATH`; para plugins ausentes do catálogo do Claude Code, como `rtk-hook`, só o Codex é atualizado. Após as mensagens `Atualização comprovada (Codex)` e `Atualização comprovada (Claude Code)`, inicie uma nova sessão do CLI ou reinicie o aplicativo desktop.
 
-## Usar as skills no Pi
+## Instalar no Pi
 
-O `package.json` também expõe as skills de `my-feature-workflow` como pacote local do Pi. Com o CLI do Pi instalado, registre a cópia clonada a partir da raiz do repositório.
+O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com os mesmos 18 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
+
+```bash
+# Instalar/reconciliar no usuário
+./scripts/install.sh
+
+# Instalar/reconciliar no projeto atual
+./scripts/install.sh --local
+
+# Atualizar/reconciliar o pacote local
+./scripts/install.sh update
+./scripts/install.sh update --local
+
+# Listar pacotes configurados
+./scripts/install.sh status
+
+# Remover do escopo escolhido
+./scripts/install.sh remove
+./scripts/install.sh remove --local
+
+# Experimentar sem instalar (aceita args extras após --)
+./scripts/install.sh try -- -p "Liste as skills disponíveis"
+```
+
+Equivalentes manuais do CLI Pi:
 
 ```bash
 pi install "$PWD"
+pi -e "$PWD"
 ```
 
-Em uma sessão do Pi, peça `/skill:meeting-minutes Gere uma ata a partir do arquivo reuniao.md` se a transcrição estiver nesse arquivo. O comando `/reload` carrega as skills após alterações em uma sessão aberta. [Pacotes locais do Pi](https://docs.pi.dev/latest/packages) · [Uso de skills no Pi](https://docs.pi.dev/latest/skills).
+Como o pacote é um source local, `update` apenas reconcilia a declaração nas configurações do Pi; o conteúdo é lido direto do disco. Depois de alterar arquivos do pacote, rode `/reload` na sessão Pi aberta ou reinicie o Pi. O script não executa `git pull`.
+
+Em uma sessão do Pi, a invocação explícita é `/skill:<nome>`, por exemplo `/skill:plan Planeje a exportação dos pedidos filtrados em CSV.` ou `/skill:meeting-minutes Gere uma ata a partir do arquivo reuniao.md`. Isso equivale a `$my-feature-workflow:<nome>` no Codex e `/my-feature-workflow:<nome>` no Claude Code. O agente também pode escolher a skill pela descrição do pedido. [Pacotes locais do Pi](https://docs.pi.dev/latest/packages) · [Uso de skills no Pi](https://docs.pi.dev/latest/skills).
+
+## Skills
+
+| Skill | Invocação no Pi | Uso |
+| --- | --- | --- |
+| `arch` | `/skill:arch` | Decisões estruturais de arquitetura, contratos, persistência e integração |
+| `compact-instructions` | `/skill:compact-instructions` | Compacta instruções de contexto preservando efeito e regras |
+| `execute` | `/skill:execute` | Investiga, coordena e executa mudanças em modo direct ou delegated |
+| `incident` | `/skill:incident` | Manager de incidente: descoberta, investigação, correção, deploy e monitoramento |
+| `jev` | `/skill:jev` | Decisões tipadas, probabilidades, revisão documental e review semântico com AST |
+| `manager` | `/skill:manager` | Orquestra subagentes da delegação ao aceite integrado |
+| `manager-repetitive-work` | `/skill:manager-repetitive-work` | Cria/evolui a skill do projeto a partir de falhas e métodos comprovados |
+| `manifest` | `/skill:manifest` | Orquestra o planejamento compacto ou completo conforme o risco |
+| `meeting-minutes` | `/skill:meeting-minutes` | Redige atas em Markdown com resumo, decisões e To Do |
+| `organize-agents` | `/skill:organize-agents` | Reorganiza `AGENTS.md` em guias e skills do projeto |
+| `plan` | `/skill:plan` | Cria plano compacto ou `plan.md` + `validation.md` juntos no full |
+| `rfc` | `/skill:rfc` | Cria RFCs curtas como Google Docs no Drive, com revisão independente |
+| `ship-pr-to-deploy` | `/skill:ship-pr-to-deploy` | Entrega o PR até deploy e GitHub Release com revisão paralela |
+| `spec` | `/skill:spec` | Cria/revisa `spec.md` e registra a instrução literal em `user-instructions.md` |
+| `stakeholder-doc` | `/skill:stakeholder-doc` | Gera DOCX de uma página para alinhamento com stakeholders |
+| `ux` | `/skill:ux` | Decisões materiais de fluxo, estados, interação e acessibilidade |
+| `validation` | `/skill:validation` | Planeja, executa ou audita validações com aceite independente por lote |
+| `worktree` | `/skill:worktree` | Inspeciona ou executa operações em Git worktrees isolados |
+
+A fonte única de cada skill é `plugins/my-feature-workflow/skills/{skill}/SKILL.md`, acompanhada de `agents/openai.yaml` e de scripts/referências próprios quando existirem. O contrato de runtime compartilhado fica em `plugins/my-feature-workflow/references/RUNTIME.md` e o template do perfil compacto em `plugins/my-feature-workflow/references/COMPACT_PLAN.md`. Os manifestos ficam em `plugins/my-feature-workflow/.codex-plugin/plugin.json` e `plugins/my-feature-workflow/.claude-plugin/plugin.json`.
+
+## Dependências
+
+### Ferramentas de sistema
+
+| Ferramenta | Uso |
+|---|---|
+| CLI Pi | execução das skills e descoberta via `/skill:<nome>` |
+| `python3` | scripts das skills (`plugins/my-feature-workflow/skills/jev/scripts/*.py`, `plugins/my-feature-workflow/skills/worktree/scripts/*.py`) |
+| `node` + SDK TypeScript | extração AST de código TypeScript em `plugins/my-feature-workflow/skills/jev/scripts/review_code_ts.cjs` (`--typescript-module` ou instalado no repositório avaliado) |
+| `git`, `mkworktree` e `rmworktree` | operações de worktree isolado em `plugins/my-feature-workflow/skills/worktree/scripts/wt.sh` (os helpers ficam no `PATH` ou em `~/Apps/bin`) |
+| `gh` (GitHub CLI) | PR, revisão, CI, merge, tags e GitHub Release em `ship-pr-to-deploy` |
+| Conectores Google Drive e Google Docs | criação, cópia, edição e exportação de RFCs em `rfc` |
+
+### Variáveis de ambiente
+
+| Variável | Uso |
+|---|---|
+| `OPENROUTER_API_KEY` | skill `jev`: requisições ao endpoint de decisões do TypeSafe JEV via OpenRouter |
+| `JEV_TYPESCRIPT_MODULE` | caminho opcional do SDK TypeScript para os testes de `review_code_ts.cjs` |
+
+### Desenvolvimento
+
+- `node`/`npm`: testes do pacote (`npm test`, `npm run test:pi`).
+- `npx skills-ref`: validação de cada skill, executada por `scripts/validate.sh`.
+
+## Extensões
+
+Nenhuma. O pacote não declara `pi.extensions` nem `omp.extensions`; os antigos agentes, extensões e playbooks específicos do Pi foram removidos para manter o padrão do plugin portado.
+
+## Validação
+
+```bash
+./scripts/validate.sh   # estrutura, frontmatter, referências e skills-ref
+npm test                # testes de estrutura, scripts e descoberta via RPC do Pi
+npm run test:pi         # exige CLI pi e confirma a descoberta das 18 skills
+```
