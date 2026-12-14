@@ -1,11 +1,19 @@
 {
   "name": "my-codex-plugins",
   "version": "0.1.0",
-  "description": "Local Codex workflow skills exposed as a Pi package.",
+  "description": "Plugins locais do Codex/Claude Code (my-feature-workflow e rtk-hook), com as skills do my-feature-workflow também expostas como pi package.",
   "private": true,
+  "keywords": [
+    "pi-package"
+  ],
   "pi": {
     "skills": [
       "./plugins/my-feature-workflow/skills"
     ]
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "validate": "./scripts/validate.sh",
+    "test:pi": "PI_REQUIRE_CLI=1 node --test test/pi-invocation.test.js"
   }
 }

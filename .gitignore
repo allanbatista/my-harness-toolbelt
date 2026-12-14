@@ -1,3 +1,8 @@
-*.pyc
+.features/
+.serena/
+.tmp/
+.env.worktree
 .env
+__pycache__/
+*.pyc
 /plugins/.memory/
