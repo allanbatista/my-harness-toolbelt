@@ -1,7 +1,7 @@
 {
-  "name": "my-codex-plugins",
+  "name": "my-plugins",
   "interface": {
-    "displayName": "My Codex Plugins"
+    "displayName": "My Plugins"
   },
   "plugins": [
     {

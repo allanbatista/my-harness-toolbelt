@@ -70,7 +70,7 @@ const expectedSkills = [
   "worktree",
 ];
 const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-if (pkg.name !== "my-codex-plugins") throw new Error(`unexpected package name: ${pkg.name}`);
+if (pkg.name !== "my-plugins") throw new Error(`unexpected package name: ${pkg.name}`);
 if (!pkg.keywords?.includes("pi-package")) throw new Error("missing pi-package keyword");
 if (!Array.isArray(pkg.pi?.skills) || pkg.pi.skills.length !== 1
   || pkg.pi.skills[0] !== "./plugins/my-feature-workflow/skills") {

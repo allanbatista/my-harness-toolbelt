@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLUGIN="${1:-my-feature-workflow}"
-MARKETPLACE="${2:-my-codex-plugins}"
+MARKETPLACE="${2:-my-plugins}"
 
 python3 - "$ROOT" "$PLUGIN" "$MARKETPLACE" <<'PY'
 import fcntl

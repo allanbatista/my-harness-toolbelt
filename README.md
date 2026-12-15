@@ -1,4 +1,4 @@
-# My Codex Plugins
+# My Plugins
 
 Este repositório reúne dois plugins para o Codex: o `my-feature-workflow`, que também funciona no Claude Code e no Pi, e o `rtk-hook`. O `my-feature-workflow` oferece rotinas chamadas *skills* para planejar mudanças de software, implementá-las e verificar o resultado pelo fluxo que o usuário percorre. O `rtk-hook` é uma integração opcional com o RTK, ferramenta que filtra a saída de comandos Bash para reduzir o volume de texto enviado ao agente. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package, com uma única cópia em `plugins/my-feature-workflow/skills/`.
 
@@ -9,11 +9,11 @@ Você precisa de Git e de uma versão do Codex CLI que ofereça o comando `codex
 Clone o repositório, registre a pasta como marketplace local e instale o plugin de workflow. Se já tiver uma cópia, execute os três comandos `codex` na raiz dela.
 
 ```bash
-git clone https://github.com/allanbatista/my-codex-plugins.git
-cd my-codex-plugins
+git clone https://github.com/allanbatista/my-plugins.git
+cd my-plugins
 codex plugin marketplace add .
-codex plugin add my-feature-workflow@my-codex-plugins
-codex plugin list --marketplace my-codex-plugins
+codex plugin add my-feature-workflow@my-plugins
+codex plugin list --marketplace my-plugins
 ```
 
 A listagem deve mostrar `installed, enabled` na linha de `my-feature-workflow`. Mantenha a pasta clonada no caminho registrado. Para começar a usar as skills, abra uma nova sessão com `codex` no diretório do projeto em que quer trabalhar.
@@ -38,7 +38,7 @@ Com o Claude Code instalado, registre a cópia clonada como marketplace local e 
 
 ```bash
 claude plugin marketplace add .
-claude plugin install my-feature-workflow@my-codex-plugins
+claude plugin install my-feature-workflow@my-plugins
 ```
 
 As skills são as mesmas do Codex. No Claude Code, a invocação explícita usa `/` no lugar de `$`, por exemplo `/my-feature-workflow:plan Planeje a exportação dos pedidos filtrados em CSV.`. O agente também pode escolher a skill pela descrição do pedido. A correspondência entre as ferramentas de delegação de cada runtime fica em [RUNTIME.md](plugins/my-feature-workflow/references/RUNTIME.md). Por enquanto, o `rtk-hook` é exclusivo do Codex.
@@ -57,7 +57,7 @@ O Codex CLI 0.174.0 instala o pacote `rtk-hook` e lista zero hooks com a configu
 Depois de preparar o hook na cópia registrada, instale o plugin. Em uma nova sessão do Codex, abra `/hooks` para revisar e habilitar o hook.
 
 ```bash
-codex plugin add rtk-hook@my-codex-plugins
+codex plugin add rtk-hook@my-plugins
 ```
 
 ## Atualizar após editar um plugin

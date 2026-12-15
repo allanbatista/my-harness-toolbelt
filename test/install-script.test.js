@@ -10,7 +10,7 @@ const REAL_ROOT = fs.realpathSync(ROOT);
 const SCRIPT = path.join(ROOT, "scripts", "install.sh");
 
 function makeHarness() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "my-codex-install-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "my-plugins-install-"));
   const bin = path.join(tmp, "fake-pi");
   const log = path.join(tmp, "calls.jsonl");
   const project = path.join(tmp, "project");
@@ -208,7 +208,7 @@ test(
 
       result = runScript(h, ["status", "--local"], { piBin: "pi", env });
       assert.equal(result.status, 0, result.stdout + result.stderr);
-      assert.match(result.stdout, /my-codex-plugins/);
+      assert.match(result.stdout, /my-plugins/);
 
       result = runScript(h, ["remove", "--local"], { piBin: "pi", env });
       assert.equal(result.status, 0, result.stdout + result.stderr);
