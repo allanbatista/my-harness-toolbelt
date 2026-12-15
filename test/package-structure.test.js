@@ -58,8 +58,8 @@ test("package.json is a minimal valid pi package", () => {
   assert.equal(pkg.private, true);
   assert.ok(pkg.keywords.includes("pi-package"));
   assert.deepEqual(pkg.pi.skills, ["./plugins/my-feature-workflow/skills"]);
+  assert.deepEqual(pkg.pi.extensions, ["./plugins/token-usage/extensions/token-usage.js"]);
   assert.equal(pkg.pi.subagents, undefined);
-  assert.equal(pkg.pi.extensions, undefined);
   assert.equal(pkg.omp, undefined);
   assert.match(pkg.scripts.test, /node --test/);
   assert.match(pkg.scripts.test, /test\/\*\.test\.js/);
@@ -263,7 +263,7 @@ test("README documents installation, dependencies, extensions and skills", () =>
   assert.match(readme, /pi -e/);
   assert.match(readme, /## Dependências/);
   assert.match(readme, /## Extensões/);
-  assert.match(readme, /Nenhuma\./);
+  assert.match(readme, /plugins\/token-usage/);
   assert.match(readme, /## Skills/);
   assert.match(readme, /OPENROUTER_API_KEY/);
   assert.match(readme, /python3/);

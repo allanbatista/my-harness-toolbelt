@@ -160,7 +160,17 @@ A fonte única de cada skill é `plugins/my-feature-workflow/skills/{skill}/SKIL
 
 ## Extensões
 
-Nenhuma. O pacote não declara `pi.extensions` nem `omp.extensions`; os antigos agentes, extensões e playbooks específicos do Pi foram removidos para manter o padrão do plugin portado.
+O `package.json` expõe em `pi.extensions` a extensão `plugins/token-usage/extensions/token-usage.js`, que mede uso de tokens, requests, tool calls e custo por harness (Pi e Codex), sessão, agente, data, provider, modelo e effort. A coleta é diferente por harness, mas o schema, o armazenamento em `~/.mht/token_usage/` e a interface web são os mesmos.
+
+```bash
+# Sobe a interface web local (também disponível como /token-usage no Pi)
+npm run token-usage serve -- --port 4317
+
+# Ingere rollouts do Codex (~/.codex/sessions)
+npm run token-usage ingest
+```
+
+O preço vem da tabela versionada `plugins/token-usage/pricing.json` (USD por 1M tokens), usada no Codex e como fallback no Pi. Detalhes do schema, coleta e API em [plugins/token-usage/README.md](plugins/token-usage/README.md).
 
 ## Validação
 

@@ -78,7 +78,11 @@ if (!Array.isArray(pkg.pi?.skills) || pkg.pi.skills.length !== 1
   || pkg.pi.skills[0] !== "./plugins/my-feature-workflow/skills") {
   throw new Error("unexpected pi.skills manifest");
 }
-if (pkg.pi.subagents || pkg.pi.extensions || pkg.omp) throw new Error("stale Pi-only manifest fields present");
+if (!Array.isArray(pkg.pi?.extensions) || pkg.pi.extensions.length !== 1
+  || pkg.pi.extensions[0] !== "./plugins/token-usage/extensions/token-usage.js") {
+  throw new Error("unexpected pi.extensions manifest");
+}
+if (pkg.pi.subagents || pkg.omp) throw new Error("stale Pi-only manifest fields present");
 for (const dir of [".codex-plugin", ".claude-plugin"]) {
   const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, dir, "plugin.json"), "utf8"));
   if (manifest.name !== "my-feature-workflow") throw new Error(`${dir}/plugin.json: unexpected name`);
@@ -197,7 +201,7 @@ for needle in 'pi package' '/skill:' 'pi install' 'scripts/install.sh' 'plugins/
     exit 1
   fi
 done
-for needle in 'scripts/install.sh' 'pi install' 'pi -e' '## Dependências' '## Extensões' 'Nenhuma.' '## Skills' 'plugins/my-feature-workflow/skills'; do
+for needle in 'scripts/install.sh' 'pi install' 'pi -e' '## Dependências' '## Extensões' 'plugins/token-usage' '## Skills' 'plugins/my-feature-workflow/skills'; do
   if ! grep -qF -- "$needle" "$ROOT/README.md"; then
     log_line "FAIL: README.md missing required section/fact: $needle" docs-evidence
     exit 1
