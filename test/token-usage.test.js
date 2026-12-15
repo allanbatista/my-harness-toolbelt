@@ -209,6 +209,10 @@ test(
     const records = readRecords();
     assert.deepEqual(records.map((record) => record.id), ["a", "b"]);
     assert.equal(aggregate(records, { groupBy: ["date"] }).count, 2);
+    assert.deepEqual(
+      aggregate(records, { groupBy: ["hour"] }).rows.map((row) => row.key.hour).sort(),
+      records.map((record) => String(new Date(record.ts).getHours()).padStart(2, "0")).sort()
+    );
 
     const corrupted = path.join(dir, "events", "2026-01-02.jsonl");
     fs.writeFileSync(
@@ -1193,7 +1197,8 @@ test(
       assert.match(html, /id="chartTokens"/);
       assert.match(html, /id="chartGroup"/);
       assert.match(html, /<option value="model" selected>/);
-      assert.match(html, /DEFAULT_DAYS = 30/);
+      assert.match(html, /DEFAULT_DAYS = 7/);
+      assert.match(html, /history\.replaceState/);
       assert.match(html, /RELOAD_DELAY = 200/);
       assert.doesNotMatch(html, /id="refresh"/);
       const response = await fetch(`${url}api/usage?groupBy=model,harness&harness=pi`);
@@ -1205,6 +1210,7 @@ test(
       assert.equal(api.totals.cost_usd, 0.01);
       assert.deepEqual(api.fields.group, [
         "date",
+        "hour",
         "harness",
         "session",
         "agent",
@@ -1226,6 +1232,10 @@ test(
       const missing = await fetch(`${url}api/nope`);
       assert.equal(missing.status, 404);
       assert.deepEqual(await missing.json(), { error: "not found" });
+
+      const hourly = await fetch(`${url}api/usage?groupBy=hour,model`).then((res) => res.json());
+      assert.deepEqual(hourly.groupBy, ["hour", "model"]);
+      assert.match(hourly.rows[0].key.hour, /^\d{2}$/);
 
       const unknownGroup = await fetch(`${url}api/usage?groupBy=foo`).then((res) => res.json());
       assert.deepEqual(unknownGroup.groupBy, ["date"]);

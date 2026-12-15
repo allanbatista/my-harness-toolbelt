@@ -2,6 +2,7 @@ import { dayOf } from "./paths.mjs";
 
 export const GROUP_FIELDS = [
   "date",
+  "hour",
   "harness",
   "session",
   "agent",
@@ -25,6 +26,7 @@ const FILTER_KEYS = {
 
 function fieldValue(record, field) {
   if (field === "date") return dayOf(record.ts);
+  if (field === "hour") return String(new Date(record.ts).getHours()).padStart(2, "0");
   if (field === "session") return record.session_id;
   if (field === "tool") return record.tool_name;
   return record[field];
