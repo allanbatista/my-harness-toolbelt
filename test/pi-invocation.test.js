@@ -17,6 +17,7 @@ const EXPECTED_SKILLS = [
   "manager-repetitive-work",
   "manifest",
   "meeting-minutes",
+  "optimize-e2e",
   "organize-agents",
   "plan",
   "rfc",

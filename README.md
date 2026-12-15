@@ -72,7 +72,7 @@ O script altera a versão em `.codex-plugin/plugin.json` e, para plugins listado
 
 ## Instalar no Pi
 
-O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com os mesmos 18 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
+O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com as mesmas 19 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
 
 ```bash
 # Instalar/reconciliar no usuário
@@ -120,6 +120,7 @@ Em uma sessão do Pi, a invocação explícita é `/skill:<nome>`, por exemplo `
 | `manager-repetitive-work` | `/skill:manager-repetitive-work` | Cria/evolui a skill do projeto a partir de falhas e métodos comprovados |
 | `manifest` | `/skill:manifest` | Orquestra o planejamento compacto ou completo conforme o risco |
 | `meeting-minutes` | `/skill:meeting-minutes` | Redige atas em Markdown com resumo, decisões e To Do |
+| `optimize-e2e` | `/skill:optimize-e2e` | Reduz o tempo dos lotes E2E com setup compartilhado, isolamento e medição |
 | `organize-agents` | `/skill:organize-agents` | Reorganiza `AGENTS.md` em guias e skills do projeto |
 | `plan` | `/skill:plan` | Cria plano compacto ou `plan.md` + `validation.md` juntos no full |
 | `rfc` | `/skill:rfc` | Cria RFCs curtas como Google Docs no Drive, com revisão independente |
@@ -166,5 +167,5 @@ Nenhuma. O pacote não declara `pi.extensions` nem `omp.extensions`; os antigos 
 ```bash
 ./scripts/validate.sh   # estrutura, frontmatter, referências e skills-ref
 npm test                # testes de estrutura, scripts e descoberta via RPC do Pi
-npm run test:pi         # exige CLI pi e confirma a descoberta das 18 skills
+npm run test:pi         # exige CLI pi e confirma a descoberta das 19 skills
 ```
