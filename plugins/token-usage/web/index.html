@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Usage</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --border: #e3e6ea;
+    --text: #1b1f24;
+    --muted: #6b7280;
+    --accent: #3b82f6;
+    --accent-soft: #dbeafe;
+    --bar: #3b82f6;
+    --bar-alt: #8b5cf6;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --border: #262b35;
+      --text: #e6e8ec;
+      --muted: #8b93a1;
+      --accent: #60a5fa;
+      --accent-soft: #1e293b;
+      --bar: #60a5fa;
+      --bar-alt: #a78bfa;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+  main { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; align-items: end; }
+  label { display: flex; flex-direction: column; font-size: 11px; gap: 4px; color: var(--muted); min-width: 0; }
+  .filters input, .filters select { width: 100%; }
+  input, select {
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    min-width: 0;
+  }
+  input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; align-items: center; }
+  .toggles .title { color: var(--muted); margin-right: 4px; }
+  .toggles label {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text);
+    cursor: pointer;
+    background: var(--surface);
+  }
+  .toggles label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+  .toggles input { padding: 0; margin: 0; accent-color: var(--accent); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .card .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
+  figure.chart { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  figure.chart figcaption { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  figure.chart svg { display: block; width: 100%; height: 170px; overflow: visible; }
+  figure.chart .empty { font-size: 12px; color: var(--muted); padding: 44px 0; text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-item i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .chart-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .table-wrap { overflow: auto; max-height: 480px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+  th, td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--surface); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); z-index: 1; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--accent-soft); }
+  td.key, th.key { text-align: left; }
+  .muted { opacity: 0.65; }
+  .error .value { color: #dc2626; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Token Usage</h1>
+    <p>Uso consolidado de Pi e Codex · janela padrão dos últimos 30 dias</p>
+  </header>
+
+  <form class="panel filters" id="filters" onsubmit="return false">
+    <label>De <input type="date" id="from"></label>
+    <label>Até <input type="date" id="to"></label>
+    <label>Harness <select id="harness"><option value="">todos</option><option>pi</option><option>codex</option></select></label>
+    <label>Provider <input id="provider" size="10"></label>
+    <label>Modelo <input id="model" size="16"></label>
+    <label>Effort <input id="effort" size="8"></label>
+    <label>Agente <input id="agent" size="16"></label>
+    <label>Sessão <input id="session" size="16"></label>
+  </form>
+
+  <div class="panel toggles" id="groupToggles"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="panel chart-controls">
+    <label>Agrupar gráficos por
+      <select id="chartGroup">
+        <option value="model" selected>Modelo</option>
+        <option value="agent">Agente</option>
+        <option value="provider">Provider</option>
+        <option value="harness">Harness</option>
+        <option value="session">Sessão</option>
+        <option value="effort">Effort</option>
+        <option value="tool">Tool</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="charts">
+    <figure class="chart">
+      <figcaption>Custo por dia (USD)</figcaption>
+      <div id="chartCost"></div>
+      <div class="legend" id="legendCost"></div>
+    </figure>
+    <figure class="chart">
+      <figcaption>Tokens por dia</figcaption>
+      <div id="chartTokens"></div>
+      <div class="legend" id="legendTokens"></div>
+    </figure>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead id="head"></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const GROUP_FIELDS = ["date", "harness", "session", "agent", "provider", "model", "effort", "tool"];
+const TOKEN_COLUMNS = ["requests", "tool_calls", "input", "output", "cache_read", "cache_write", "total", "cost_usd"];
+const LABELS = {
+  date: "Data", harness: "Harness", session: "Sessão", agent: "Agente",
+  provider: "Provider", model: "Modelo", effort: "Effort", tool: "Tool",
+  requests: "Requests", tool_calls: "Tool calls", input: "Input", output: "Output",
+  cache_read: "Cache read", cache_write: "Cache write", total: "Tokens", cost_usd: "Custo (USD)",
+};
+const selected = new Set(["date", "harness", "model"]);
+const DEFAULT_DAYS = 30;
+
+const pad = (value) => String(value).padStart(2, "0");
+function localDay(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+document.getElementById("from").value = localDay(new Date(Date.now() - (DEFAULT_DAYS - 1) * 86400000));
+
+const toggles = document.getElementById("groupToggles");
+const togglesTitle = document.createElement("span");
+togglesTitle.className = "title";
+togglesTitle.textContent = "Agrupar por";
+toggles.append(togglesTitle);
+for (const field of GROUP_FIELDS) {
+  const label = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = selected.has(field);
+  input.addEventListener("change", () => {
+    input.checked ? selected.add(field) : selected.delete(field);
+    load();
+  });
+  label.append(input, LABELS[field]);
+  toggles.append(label);
+}
+
+const fmtInt = (value) => new Intl.NumberFormat("pt-BR").format(value ?? 0);
+const fmtCost = (value) => (value === null || value === undefined ? "—" : `$${value.toFixed(4)}`);
+const fmt = (value) => (typeof value === "number" ? fmtInt(value) : (value ?? "—"));
+
+function card(label, value, extraClass = "") {
+  return `<div class="card ${extraClass}"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+}
+
+function filterParams() {
+  const params = new URLSearchParams();
+  for (const id of ["from", "to", "harness", "provider", "model", "effort", "agent", "session"]) {
+    const value = document.getElementById(id).value.trim();
+    if (value) params.set(id, value);
+  }
+  return params;
+}
+
+const PALETTE = ["#3b82f6", "#8b5cf6", "#22c55e", "#f59e0b", "#ef4444", "#14b8a6", "#ec4899", "#6366f1", "#84cc16", "#f97316"];
+const MAX_SERIES = 10;
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+function stackedChart(container, legend, rows, groupField, metric, format) {
+  const dates = [...new Set(rows.map((row) => row.key.date))].sort();
+  const keyOf = (row) => {
+    const raw = row.key[groupField];
+    return raw === null || raw === undefined || raw === "" ? "(sem)" : String(raw);
+  };
+  const totals = new Map();
+  for (const row of rows) {
+    const name = keyOf(row);
+    totals.set(name, (totals.get(name) ?? 0) + metric(row));
+  }
+  const ranked = [...totals.entries()].filter(([, total]) => total > 0).sort((a, b) => b[1] - a[1]).map(([name]) => name);
+  if (ranked.length === 0 || dates.length === 0) {
+    container.innerHTML = `<div class="empty">Sem dados no período</div>`;
+    legend.innerHTML = "";
+    return;
+  }
+  const overflow = ranked.length - MAX_SERIES;
+  const top = overflow > 0 ? ranked.slice(0, MAX_SERIES) : ranked;
+  const series = overflow > 0 ? [...top, "outros"] : top;
+  const topSet = new Set(top);
+  const color = (name) => (name === "outros" ? "var(--muted)" : PALETTE[top.indexOf(name) % PALETTE.length]);
+  const cell = (date, name) => {
+    let sum = 0;
+    for (const row of rows) {
+      if (row.key.date !== date) continue;
+      const rowKey = keyOf(row);
+      const bucket = topSet.has(rowKey) ? rowKey : "outros";
+      if (bucket === name) sum += metric(row);
+    }
+    return sum;
+  };
+  const totalsByDate = dates.map((date) => series.reduce((sum, name) => sum + cell(date, name), 0));
+  const max = Math.max(...totalsByDate, 0);
+  const width = 520;
+  const height = 170;
+  const padL = 6;
+  const padR = 6;
+  const padT = 16;
+  const padB = 20;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+  const step = plotW / dates.length;
+  const barW = Math.max(2, Math.min(28, step * 0.68));
+  const labelEvery = dates.length <= 8 ? 1 : Math.ceil(dates.length / 8);
+  const parts = [`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${container.id}">`];
+  parts.push(`<line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="currentColor" stroke-opacity="0.18" />`);
+  dates.forEach((date, index) => {
+    const x = padL + index * step + (step - barW) / 2;
+    let y = padT + plotH;
+    for (const name of series) {
+      const value = cell(date, name);
+      if (value <= 0) continue;
+      const barH = max > 0 ? (value / max) * plotH : 0;
+      y -= barH;
+      parts.push(
+        `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" fill="${color(name)}">` +
+        `<title>${date} · ${escapeHtml(name)}: ${format(value)}</title></rect>`
+      );
+    }
+    if ((dates.length - 1 - index) % labelEvery === 0) {
+      parts.push(
+        `<text x="${(x + barW / 2).toFixed(1)}" y="${height - 5}" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity="0.55">${date.slice(5)}</text>`
+      );
+    }
+  });
+  parts.push(`<text x="${padL}" y="11" font-size="10" fill="currentColor" fill-opacity="0.55">máx ${format(max)}</text>`);
+  parts.push(`</svg>`);
+  container.innerHTML = parts.join("");
+  legend.innerHTML = series
+    .map((name) => `<span class="legend-item"><i style="background:${color(name)}"></i>${escapeHtml(name === "outros" ? `outros (+${overflow})` : name)}</span>`)
+    .join("");
+}
+
+async function load() {
+  const base = filterParams();
+  const groupParams = new URLSearchParams(base);
+  groupParams.set("groupBy", [...selected].sort((a, b) => GROUP_FIELDS.indexOf(a) - GROUP_FIELDS.indexOf(b)).join(",") || "date");
+  const chartField = document.getElementById("chartGroup").value;
+  const chartParams = new URLSearchParams(base);
+  chartParams.set("groupBy", `date,${chartField}`);
+  const [response, chartResponse] = await Promise.all([
+    fetch(`/api/usage?${groupParams}`),
+    fetch(`/api/usage?${chartParams}`),
+  ]);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "erro");
+  const chartRows = (await chartResponse.json()).rows;
+
+  const fields = data.groupBy;
+  document.getElementById("cards").innerHTML = [
+    card("Custo total", fmtCost(data.totals.cost_usd)),
+    card("Requests", fmtInt(data.totals.requests)),
+    card("Tool calls", fmtInt(data.totals.tool_calls)),
+    card("Tokens", fmtInt(data.totals.tokens.total)),
+    card("Registros", fmtInt(data.count)),
+  ].join("");
+  stackedChart(document.getElementById("chartCost"), document.getElementById("legendCost"), chartRows, chartField, (row) => row.cost_usd, fmtCost);
+  stackedChart(document.getElementById("chartTokens"), document.getElementById("legendTokens"), chartRows, chartField, (row) => row.tokens.total, fmtInt);
+  document.getElementById("head").innerHTML =
+    `<tr>${fields.map((f) => `<th class="key">${LABELS[f]}</th>`).join("")}` +
+    TOKEN_COLUMNS.map((c) => `<th>${LABELS[c]}</th>`).join("") + "</tr>";
+  document.getElementById("body").innerHTML = data.rows.map((row) => {
+    const keys = fields.map((f) => `<td class="key">${fmt(row.key[f])}</td>`).join("");
+    const tokens = row.tokens;
+    return `<tr>${keys}<td>${fmtInt(row.requests)}</td><td>${fmtInt(row.tool_calls)}</td>` +
+      `<td>${fmtInt(tokens.input)}</td><td>${fmtInt(tokens.output)}</td>` +
+      `<td>${fmtInt(tokens.cache_read)}</td><td>${fmtInt(tokens.cache_write)}</td>` +
+      `<td>${fmtInt(tokens.total)}</td>` +
+      `<td>${fmtCost(row.cost_usd)}${row.cost_unknown ? ` <span class="muted">(+${row.cost_unknown} sem preço)</span>` : ""}</td></tr>`;
+  }).join("") || `<tr><td class="key muted" colspan="${fields.length + TOKEN_COLUMNS.length}">Sem dados</td></tr>`;
+}
+
+function showError(error) {
+  document.getElementById("cards").innerHTML = card("Erro", error.message, "error");
+  for (const id of ["chartCost", "chartTokens"]) document.getElementById(id).innerHTML = `<div class="empty">—</div>`;
+  for (const id of ["legendCost", "legendTokens"]) document.getElementById(id).innerHTML = "";
+  console.error(error);
+}
+const RELOAD_DELAY = 200;
+let reloadTimer = null;
+function scheduleLoad() {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(() => load().catch(showError), RELOAD_DELAY);
+}
+for (const id of ["from", "to", "harness", "provider", "model", "effort", "agent", "session"]) {
+  const input = document.getElementById(id);
+  input.addEventListener("input", scheduleLoad);
+  input.addEventListener("change", scheduleLoad);
+}
+document.getElementById("chartGroup").addEventListener("change", scheduleLoad);
+load().catch(showError);
+</script>
+</body>
+</html>

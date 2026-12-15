@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Este repositório guarda plugins e skills locais para Codex e Claude Code. Cada plugin deve ser tratado como uma unidade isolada em `plugins/{plugin-name}/`. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package local (`keywords: ["pi-package"]`, `pi.skills: ["./plugins/my-feature-workflow/skills"]`), sem extensões nem agentes próprios do Pi.
+Este repositório guarda plugins e skills locais para Codex e Claude Code. Cada plugin deve ser tratado como uma unidade isolada em `plugins/{plugin-name}/`. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package local (`keywords: ["pi-package"]`, `pi.skills: ["./plugins/my-feature-workflow/skills"]`) e a extensão de medição de tokens em `pi.extensions: ["./plugins/token-usage/extensions/token-usage.js"]`.
 
 - `plugins/my-feature-workflow/.codex-plugin/plugin.json`: manifesto do plugin, versão, metadados e caminho das skills (`./skills/`).
 - `plugins/my-feature-workflow/.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`: manifesto do plugin e marketplace para o Claude Code. Mantenha `description` alinhada ao manifesto do Codex.
@@ -12,6 +12,7 @@ Este repositório guarda plugins e skills locais para Codex e Claude Code. Cada 
 - `plugins/my-feature-workflow/skills/{skill-name}/agents/openai.yaml`: metadados de interface para o agente.
 - `plugins/my-feature-workflow/skills/{skill-name}/references/` e `scripts/`: recursos próprios da skill (`jev` e `worktree` têm scripts e testes).
 - `plugins/rtk-hook/`: plugin opcional do hook de RTK, exclusivo do Codex.
+- `plugins/token-usage/`: medição de uso de tokens de Pi e Codex com schema, armazenamento em `~/.mht/token_usage/` e interface web compartilhados (`core/`, `extensions/`, `web/`, `cli.mjs`); testes em `test/token-usage.test.js`.
 - `scripts/install.sh`: helper de instalação/atualização do pi package (`install`, `update`, `status`, `remove`, `try`; `--local` para `.pi/settings.json`).
 - `scripts/validate.sh`: validação de estrutura, frontmatter, referências, resíduos e `skills-ref`.
 - `test/`: testes automatizados de estrutura, scripts JEV/worktree, instalação e descoberta das skills no Pi.
@@ -77,7 +78,7 @@ Mantenha JSON formatado com dois espaços e preserve os nomes esperados pelo Cod
 
 Validação mínima para mudanças no repositório:
 
-- `package.json` parseia, `name` é `my-harness-toolbelt`, contém `keywords: ["pi-package"]` e `pi.skills: ["./plugins/my-feature-workflow/skills"]`.
+- `package.json` parseia, `name` é `my-harness-toolbelt`, contém `keywords: ["pi-package"]`, `pi.skills: ["./plugins/my-feature-workflow/skills"]` e `pi.extensions: ["./plugins/token-usage/extensions/token-usage.js"]`.
 - JSON dos manifestos parseia sem erro, `.codex-plugin/plugin.json` aponta `skills` para `./skills/` e `plugins/my-feature-workflow/.claude-plugin/plugin.json` mantém `name` e `description` alinhados.
 - Existem 18 skills em `plugins/my-feature-workflow/skills/` com frontmatter `name`/`description`, nome igual ao diretório e `agents/openai.yaml` correspondente.
 - Links relativos das skills e de `plugins/my-feature-workflow/references/RUNTIME.md` resolvem no repositório.

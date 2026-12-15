@@ -9,11 +9,15 @@
   "pi": {
     "skills": [
       "./plugins/my-feature-workflow/skills"
+    ],
+    "extensions": [
+      "./plugins/token-usage/extensions/token-usage.js"
     ]
   },
   "scripts": {
     "test": "node --test test/*.test.js",
     "validate": "./scripts/validate.sh",
-    "test:pi": "PI_REQUIRE_CLI=1 node --test test/pi-invocation.test.js"
+    "test:pi": "PI_REQUIRE_CLI=1 node --test test/pi-invocation.test.js",
+    "token-usage": "node plugins/token-usage/cli.mjs"
   }
 }
