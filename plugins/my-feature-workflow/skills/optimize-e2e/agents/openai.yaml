@@ -1,0 +1,4 @@
+interface:
+  display_name: "Desempenho de testes E2E"
+  short_description: "Reduz o tempo dos lotes E2E com setup compartilhado"
+  default_prompt: "Use $my-feature-workflow:optimize-e2e para medir os lotes E2E, compartilhar o setup com isolamento e verificar o tempo e a cobertura dos fluxos."
