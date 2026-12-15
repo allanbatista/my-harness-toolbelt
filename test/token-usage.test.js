@@ -1199,6 +1199,7 @@ test(
       assert.match(html, /<option value="model" selected>/);
       assert.match(html, /DEFAULT_DAYS = 7/);
       assert.match(html, /<select id="provider">/);
+      assert.match(html, /selected\.add\("provider"\)/);
       assert.match(html, /history\.replaceState/);
       assert.match(html, /RELOAD_DELAY = 200/);
       assert.doesNotMatch(html, /id="refresh"/);

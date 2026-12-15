@@ -68,6 +68,7 @@
     cursor: pointer;
     background: var(--surface);
   }
+  .toggles label:has(input:disabled) { opacity: 0.75; cursor: default; }
   .toggles label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
   .toggles input { padding: 0; margin: 0; accent-color: var(--accent); }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
@@ -168,6 +169,7 @@ const selected = new Set(
     ? DEFAULT_GROUP
     : urlParams.get("group").split(",").map((value) => value.trim()).filter((field) => GROUP_FIELDS.includes(field))
 );
+selected.add("provider");
 
 const pad = (value) => String(value).padStart(2, "0");
 function localDay(date) {
@@ -205,6 +207,7 @@ for (const field of GROUP_FIELDS) {
   const input = document.createElement("input");
   input.type = "checkbox";
   input.checked = selected.has(field);
+  if (field === "provider") input.disabled = true;
   input.addEventListener("change", () => {
     input.checked ? selected.add(field) : selected.delete(field);
     load();
