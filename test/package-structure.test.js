@@ -53,7 +53,7 @@ function walk(dir, acc = []) {
 
 test("package.json is a minimal valid pi package", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  assert.equal(pkg.name, "my-plugins");
+  assert.equal(pkg.name, "my-harness-toolbelt");
   assert.equal(pkg.private, true);
   assert.ok(pkg.keywords.includes("pi-package"));
   assert.deepEqual(pkg.pi.skills, ["./plugins/my-feature-workflow/skills"]);

@@ -1,5 +1,5 @@
 {
-  "name": "my-plugins",
+  "name": "my-harness-toolbelt",
   "version": "0.1.0",
   "description": "Plugins locais do Codex/Claude Code (my-feature-workflow e rtk-hook), com as skills do my-feature-workflow também expostas como pi package.",
   "private": true,

@@ -77,7 +77,7 @@ Mantenha JSON formatado com dois espaços e preserve os nomes esperados pelo Cod
 
 Validação mínima para mudanças no repositório:
 
-- `package.json` parseia, `name` é `my-plugins`, contém `keywords: ["pi-package"]` e `pi.skills: ["./plugins/my-feature-workflow/skills"]`.
+- `package.json` parseia, `name` é `my-harness-toolbelt`, contém `keywords: ["pi-package"]` e `pi.skills: ["./plugins/my-feature-workflow/skills"]`.
 - JSON dos manifestos parseia sem erro, `.codex-plugin/plugin.json` aponta `skills` para `./skills/` e `plugins/my-feature-workflow/.claude-plugin/plugin.json` mantém `name` e `description` alinhados.
 - Existem 18 skills em `plugins/my-feature-workflow/skills/` com frontmatter `name`/`description`, nome igual ao diretório e `agents/openai.yaml` correspondente.
 - Links relativos das skills e de `plugins/my-feature-workflow/references/RUNTIME.md` resolvem no repositório.

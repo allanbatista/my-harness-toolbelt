@@ -1,7 +1,7 @@
 {
-  "name": "my-plugins",
+  "name": "my-harness-toolbelt",
   "interface": {
-    "displayName": "My Plugins"
+    "displayName": "My Harness Toolbelt"
   },
   "plugins": [
     {
