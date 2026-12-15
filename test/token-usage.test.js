@@ -1198,6 +1198,7 @@ test(
       assert.match(html, /id="chartGroup"/);
       assert.match(html, /<option value="model" selected>/);
       assert.match(html, /DEFAULT_DAYS = 7/);
+      assert.match(html, /<select id="provider">/);
       assert.match(html, /history\.replaceState/);
       assert.match(html, /RELOAD_DELAY = 200/);
       assert.doesNotMatch(html, /id="refresh"/);
@@ -1205,6 +1206,7 @@ test(
       assert.equal(response.status, 200);
       const api = await response.json();
       assert.equal(api.count, 1);
+      assert.deepEqual(api.facets.provider, ["anthropic"]);
       assert.equal(api.rows[0].key.model, "claude-x");
       assert.equal(api.rows[0].key.harness, "pi");
       assert.equal(api.totals.cost_usd, 0.01);

@@ -105,7 +105,7 @@
     <label>De <input type="date" id="from"></label>
     <label>Até <input type="date" id="to"></label>
     <label>Harness <select id="harness"><option value="">todos</option><option>pi</option><option>codex</option></select></label>
-    <label>Provider <input id="provider" size="10"></label>
+    <label>Provider <select id="provider"><option value="">todos</option></select></label>
     <label>Modelo <input id="model" size="16"></label>
     <label>Effort <input id="effort" size="8"></label>
     <label>Agente <input id="agent" size="16"></label>
@@ -159,7 +159,7 @@ const LABELS = {
   cache_read: "Cache read", cache_write: "Cache write", total: "Tokens", cost_usd: "Custo (USD)",
 };
 const FILTER_IDS = ["from", "to", "harness", "provider", "model", "effort", "agent", "session"];
-const DEFAULT_GROUP = ["date", "harness", "model"];
+const DEFAULT_GROUP = ["date", "harness", "provider", "model"];
 const DEFAULT_DAYS = 7;
 const urlParams = new URLSearchParams(location.search);
 const orderGroups = (fields) => [...fields].sort((a, b) => GROUP_FIELDS.indexOf(a) - GROUP_FIELDS.indexOf(b));
@@ -179,6 +179,15 @@ for (const id of FILTER_IDS) {
 }
 if (!document.getElementById("from").value) {
   document.getElementById("from").value = localDay(new Date(Date.now() - DEFAULT_DAYS * 86400000));
+}
+const providerSelect = document.getElementById("provider");
+const providerParam = urlParams.get("provider");
+if (providerParam) {
+  const option = document.createElement("option");
+  option.value = providerParam;
+  option.textContent = providerParam;
+  option.selected = true;
+  providerSelect.append(option);
 }
 const chartGroupSelect = document.getElementById("chartGroup");
 const chartGroupParam = urlParams.get("chartGroup");
@@ -326,6 +335,13 @@ async function load() {
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "erro");
   const chartRows = (await chartResponse.json()).rows;
+
+  const providerOptions = [...new Set([...(data.facets?.provider ?? []), providerSelect.value].filter(Boolean))].sort();
+  providerSelect.innerHTML =
+    `<option value="">todos</option>` +
+    providerOptions
+      .map((value) => `<option value="${escapeHtml(value)}"${value === providerSelect.value ? " selected" : ""}>${escapeHtml(value)}</option>`)
+      .join("");
 
   const fields = data.groupBy;
   document.getElementById("cards").innerHTML = [

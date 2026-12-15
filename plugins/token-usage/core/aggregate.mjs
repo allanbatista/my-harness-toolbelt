@@ -43,6 +43,14 @@ export function matchesFilters(record, filters = {}) {
   return true;
 }
 
+export function distinctProviders(records) {
+  const providers = new Set();
+  for (const record of records) {
+    if (record.provider) providers.add(record.provider);
+  }
+  return [...providers].sort();
+}
+
 function emptyRow() {
   return {
     key: {},
