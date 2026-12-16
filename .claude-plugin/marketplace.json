@@ -9,6 +9,12 @@
       "source": "./plugins/my-feature-workflow",
       "description": "Skills de planejamento, execução, validação, incidentes e entrega, com revisão documental JEV.",
       "category": "productivity"
+    },
+    {
+      "name": "acelerato",
+      "source": "./plugins/acelerato",
+      "description": "Skill para consultar e alterar dados do Acelerato pelas APIs públicas, com cliente que lê a especificação da instância, autentica, pagina e respeita o limite de requisições.",
+      "category": "productivity"
     }
   ]
 }

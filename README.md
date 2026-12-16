@@ -1,6 +1,6 @@
 # My Harness Toolbelt
 
-Este repositório reúne dois plugins para o Codex: o `my-feature-workflow`, que também funciona no Claude Code e no Pi, e o `rtk-hook`. O `my-feature-workflow` oferece rotinas chamadas *skills* para planejar mudanças de software, implementá-las e verificar o resultado pelo fluxo que o usuário percorre. O `rtk-hook` é uma integração opcional com o RTK, ferramenta que filtra a saída de comandos Bash para reduzir o volume de texto enviado ao agente. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package, com uma única cópia em `plugins/my-feature-workflow/skills/`.
+Este repositório reúne três plugins para o Codex: o `my-feature-workflow`, que também funciona no Claude Code e no Pi, o `acelerato`, também disponível no Claude Code, e o `rtk-hook`. O `my-feature-workflow` oferece rotinas chamadas *skills* para planejar mudanças de software, implementá-las e verificar o resultado pelo fluxo que o usuário percorre. O `rtk-hook` é uma integração opcional com o RTK, ferramenta que filtra a saída de comandos Bash para reduzir o volume de texto enviado ao agente. O `package.json` da raiz também expõe as skills do `my-feature-workflow` como pi package, com uma única cópia em `plugins/my-feature-workflow/skills/`.
 
 ## Instalar no Codex
 
@@ -46,6 +46,18 @@ As skills são as mesmas do Codex. No Claude Code, a invocação explícita usa 
 Após editar uma skill, rode `bash scripts/update-plugin-cache.sh`, que atualiza o Codex e o Claude Code, e inicie uma nova sessão. Sem mudar `version` no manifesto, `claude plugin update` mantém o cache anterior. Para testar sem instalar, use `claude --plugin-dir plugins/my-feature-workflow`.
 
 As revisões que consultam o JEV via OpenRouter usam Python 3 e a variável de ambiente `OPENROUTER_API_KEY`. [Configuração do JEV](plugins/my-feature-workflow/skills/jev/SKILL.md).
+
+## Plugin Acelerato
+
+O plugin `acelerato` traz a skill `acelerato`, que consulta e altera dados de uma instância Acelerato pelas APIs públicas: chamados, demandas, ideias, tickets, comentários, anexos, apontamentos, projetos, releases, equipes, usuários, organizações, workflows e base de conhecimento. O cliente `plugins/acelerato/skills/acelerato/scripts/acelerato.py` usa só a biblioteca padrão do Python 3. Ele lê a especificação OpenAPI da instância, autentica por Basic Auth, pagina e repete requisições recusadas por limite. A referência fica em [plugins/acelerato/skills/acelerato/references/api.md](plugins/acelerato/skills/acelerato/references/api.md).
+
+```bash
+codex plugin add acelerato@my-harness-toolbelt
+claude plugin install acelerato@my-harness-toolbelt
+export ACELERATO_URL=https://<empresa>.acelerato.com ACELERATO_EMAIL=<email> ACELERATO_API_TOKEN=<token>
+```
+
+A invocação explícita é `$acelerato:acelerato` no Codex e `/acelerato:acelerato` no Claude Code. Para atualizar o cache depois de editar o plugin, rode `bash scripts/update-plugin-cache.sh acelerato`.
 
 ## Hook de RTK
 

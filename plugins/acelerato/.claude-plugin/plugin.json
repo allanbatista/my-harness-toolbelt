@@ -1,0 +1,8 @@
+{
+  "name": "acelerato",
+  "version": "0.1.0",
+  "description": "Skill para consultar e alterar dados do Acelerato pelas APIs públicas, com cliente que lê a especificação da instância, autentica, pagina e respeita o limite de requisições.",
+  "author": {
+    "name": "Local developer"
+  }
+}

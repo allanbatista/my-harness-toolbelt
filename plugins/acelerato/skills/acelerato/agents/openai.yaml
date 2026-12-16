@@ -1,0 +1,4 @@
+interface:
+  display_name: "Acelerato"
+  short_description: "Consulta e altera dados do Acelerato pelas APIs públicas"
+  default_prompt: "Use $acelerato:acelerato para consultar ou alterar dados do Acelerato pelas APIs públicas, conferindo a operação na especificação da instância."
