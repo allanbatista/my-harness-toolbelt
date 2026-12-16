@@ -28,6 +28,7 @@ const EXPECTED = [
   "validation",
   "worktree",
 ];
+const OTHER_PLUGIN_SKILLS = ["plugins/acelerato/skills/acelerato/SKILL.md"];
 
 function readFrontmatter(skillPath) {
   const content = fs.readFileSync(skillPath, "utf8");
@@ -117,10 +118,11 @@ test("skills and references are not duplicated anywhere in the repository", () =
     assert.equal(fs.existsSync(path.join(ROOT, rel)), false, `duplicate root ${rel} exists`);
   }
   const skillFiles = walk(ROOT).filter((file) => path.basename(file) === "SKILL.md");
-  assert.equal(skillFiles.length, EXPECTED.length);
-  const expectedPaths = new Set(
-    EXPECTED.map((skill) => path.join(SKILLS_DIR, skill, "SKILL.md"))
-  );
+  const expectedPaths = new Set([
+    ...EXPECTED.map((skill) => path.join(SKILLS_DIR, skill, "SKILL.md")),
+    ...OTHER_PLUGIN_SKILLS.map((rel) => path.join(ROOT, rel)),
+  ]);
+  assert.equal(skillFiles.length, expectedPaths.size);
   for (const file of skillFiles) {
     assert.ok(expectedPaths.has(file), `duplicate or misplaced SKILL.md: ${file}`);
   }

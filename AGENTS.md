@@ -11,6 +11,7 @@ Este repositório guarda plugins e skills locais para Codex e Claude Code. Cada 
 - `plugins/my-feature-workflow/skills/{skill-name}/SKILL.md`: instruções principais de cada skill (20 skills, catálogo único no `README.md`).
 - `plugins/my-feature-workflow/skills/{skill-name}/agents/openai.yaml`: metadados de interface para o agente.
 - `plugins/my-feature-workflow/skills/{skill-name}/references/` e `scripts/`: recursos próprios da skill (`jev` e `worktree` têm scripts e testes).
+- `plugins/acelerato/`: plugin da skill `acelerato` para Codex e Claude Code (APIs públicas do Acelerato), com manifestos próprios, cliente `skills/acelerato/scripts/acelerato.py` e testes em `test/acelerato-plugin.test.js`. Não entra no pi package.
 - `plugins/rtk-hook/`: plugin opcional do hook de RTK, exclusivo do Codex.
 - `plugins/token-usage/`: medição de uso de tokens de Pi e Codex com schema, armazenamento em `~/.mht/token_usage/` e interface web compartilhados (`core/`, `extensions/`, `web/`, `cli.mjs`); testes em `test/token-usage.test.js`.
 - `scripts/install.sh`: helper de instalação/atualização do pi package (`install`, `update`, `status`, `remove`, `try`; `--local` para `.pi/settings.json`).

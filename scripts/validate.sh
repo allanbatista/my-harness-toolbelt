@@ -120,10 +120,13 @@ function walk(dir, acc = []) {
   return acc;
 }
 const skillFiles = walk(root);
-if (skillFiles.length !== expectedSkills.length) {
-  throw new Error(`expected ${expectedSkills.length} SKILL.md files in repo, found ${skillFiles.length}: ${skillFiles.join(", ")}`);
+const expectedPaths = new Set([
+  ...expectedSkills.map((skill) => path.join(pluginDir, "skills", skill, "SKILL.md")),
+  path.join(root, "plugins", "acelerato", "skills", "acelerato", "SKILL.md"),
+]);
+if (skillFiles.length !== expectedPaths.size) {
+  throw new Error(`expected ${expectedPaths.size} SKILL.md files in repo, found ${skillFiles.length}: ${skillFiles.join(", ")}`);
 }
-const expectedPaths = new Set(expectedSkills.map((skill) => path.join(pluginDir, "skills", skill, "SKILL.md")));
 for (const file of skillFiles) {
   if (!expectedPaths.has(file)) throw new Error(`duplicate or misplaced SKILL.md: ${file}`);
 }
@@ -176,6 +179,10 @@ for skill in "${EXPECTED_SKILLS[@]}"; do
   (cd "$ROOT" && npx --yes skills-ref validate "./plugins/my-feature-workflow/skills/$skill") 2>&1 | while IFS= read -r line; do
     log_line "$line" skills-validate
   done
+done
+log_line "--- acelerato ---" skills-validate
+(cd "$ROOT" && npx --yes skills-ref validate "./plugins/acelerato/skills/acelerato") 2>&1 | while IFS= read -r line; do
+  log_line "$line" skills-validate
 done
 
 log_section "Stale Pi-port residue check" stale-residue

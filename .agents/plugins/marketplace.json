@@ -17,6 +17,18 @@
       "category": "Productivity"
     },
     {
+      "name": "acelerato",
+      "source": {
+        "source": "local",
+        "path": "./plugins/acelerato"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    },
+    {
       "name": "rtk-hook",
       "source": {
         "source": "local",

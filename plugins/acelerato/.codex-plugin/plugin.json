@@ -1,0 +1,18 @@
+{
+  "name": "acelerato",
+  "version": "0.1.0",
+  "description": "Skill para consultar e alterar dados do Acelerato pelas APIs públicas, com cliente que lê a especificação da instância, autentica, pagina e respeita o limite de requisições.",
+  "author": {
+    "name": "Local developer"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Acelerato",
+    "shortDescription": "APIs públicas do Acelerato pelo agente.",
+    "longDescription": "Consulta e altera chamados, demandas, ideias, tickets, comentários, anexos, apontamentos, projetos, releases, equipes, usuários, organizações, workflows e base de conhecimento do Acelerato, com Basic Auth por e-mail e token.",
+    "developerName": "Local developer",
+    "category": "Productivity",
+    "capabilities": [],
+    "defaultPrompt": "Use a skill acelerato para consultar ou alterar dados do Acelerato pelas APIs públicas."
+  }
+}
