@@ -51,6 +51,14 @@ export function distinctProviders(records) {
   return [...providers].sort();
 }
 
+export function distinctModels(records) {
+  const models = new Set();
+  for (const record of records) {
+    if (record.model) models.add(record.model);
+  }
+  return [...models].sort();
+}
+
 function emptyRow() {
   return {
     key: {},

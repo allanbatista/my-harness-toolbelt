@@ -2,7 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { aggregate, distinctProviders, FILTER_FIELDS, GROUP_FIELDS } from "../core/aggregate.mjs";
+import { aggregate, distinctModels, distinctProviders, FILTER_FIELDS, GROUP_FIELDS } from "../core/aggregate.mjs";
 import { ingestCodex } from "../core/ingest-codex.mjs";
 import { readRecords } from "../core/store.mjs";
 
@@ -47,7 +47,7 @@ export function createHandler({ dir, ingest = true, sessionsDir } = {}) {
         sendJson(res, 200, {
           ...result,
           filters,
-          facets: { provider: distinctProviders(records) },
+          facets: { provider: distinctProviders(records), model: distinctModels(records) },
           fields: { group: GROUP_FIELDS, filters: FILTER_FIELDS },
         });
         return;

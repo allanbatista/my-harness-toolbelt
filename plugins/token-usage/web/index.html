@@ -107,7 +107,7 @@
     <label>Até <input type="date" id="to"></label>
     <label>Harness <select id="harness"><option value="">todos</option><option>pi</option><option>codex</option></select></label>
     <label>Provider <select id="provider"><option value="">todos</option></select></label>
-    <label>Modelo <input id="model" size="16"></label>
+    <label>Modelo <select id="model"><option value="">todos</option></select></label>
     <label>Effort <input id="effort" size="8"></label>
     <label>Agente <input id="agent" size="16"></label>
     <label>Sessão <input id="session" size="16"></label>
@@ -183,13 +183,16 @@ if (!document.getElementById("from").value) {
   document.getElementById("from").value = localDay(new Date(Date.now() - DEFAULT_DAYS * 86400000));
 }
 const providerSelect = document.getElementById("provider");
-const providerParam = urlParams.get("provider");
-if (providerParam) {
-  const option = document.createElement("option");
-  option.value = providerParam;
-  option.textContent = providerParam;
-  option.selected = true;
-  providerSelect.append(option);
+const modelSelect = document.getElementById("model");
+for (const [select, id] of [[providerSelect, "provider"], [modelSelect, "model"]]) {
+  const param = urlParams.get(id);
+  if (param) {
+    const option = document.createElement("option");
+    option.value = param;
+    option.textContent = param;
+    option.selected = true;
+    select.append(option);
+  }
 }
 const chartGroupSelect = document.getElementById("chartGroup");
 const chartGroupParam = urlParams.get("chartGroup");
@@ -339,12 +342,14 @@ async function load() {
   if (!response.ok) throw new Error(data.error || "erro");
   const chartRows = (await chartResponse.json()).rows;
 
-  const providerOptions = [...new Set([...(data.facets?.provider ?? []), providerSelect.value].filter(Boolean))].sort();
-  providerSelect.innerHTML =
-    `<option value="">todos</option>` +
-    providerOptions
-      .map((value) => `<option value="${escapeHtml(value)}"${value === providerSelect.value ? " selected" : ""}>${escapeHtml(value)}</option>`)
-      .join("");
+  for (const [select, field] of [[providerSelect, "provider"], [modelSelect, "model"]]) {
+    const values = [...new Set([...(data.facets?.[field] ?? []), select.value].filter(Boolean))].sort();
+    select.innerHTML =
+      `<option value="">todos</option>` +
+      values
+        .map((value) => `<option value="${escapeHtml(value)}"${value === select.value ? " selected" : ""}>${escapeHtml(value)}</option>`)
+        .join("");
+  }
 
   const fields = data.groupBy;
   document.getElementById("cards").innerHTML = [
