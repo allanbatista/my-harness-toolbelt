@@ -8,6 +8,7 @@ const PLUGIN = path.join(ROOT, "plugins", "my-feature-workflow");
 const SKILLS_DIR = path.join(PLUGIN, "skills");
 const EXPECTED = [
   "arch",
+  "ci-cd",
   "compact-instructions",
   "execute",
   "incident",

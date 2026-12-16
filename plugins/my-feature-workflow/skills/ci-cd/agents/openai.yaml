@@ -1,0 +1,4 @@
+interface:
+  display_name: "CI/CD padrão"
+  short_description: "Recomenda workflows separados de CI em PR/branch e CD em tags"
+  default_prompt: "Use $my-feature-workflow:ci-cd para configurar CI e CD separados, com testes no CI e build/deploy apenas em tags."

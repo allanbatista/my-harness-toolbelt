@@ -72,7 +72,7 @@ O script altera a versão em `.codex-plugin/plugin.json` e, para plugins listado
 
 ## Instalar no Pi
 
-O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com as mesmas 19 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
+O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com as mesmas 20 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
 
 ```bash
 # Instalar/reconciliar no usuário
@@ -112,6 +112,7 @@ Em uma sessão do Pi, a invocação explícita é `/skill:<nome>`, por exemplo `
 | Skill | Invocação no Pi | Uso |
 | --- | --- | --- |
 | `arch` | `/skill:arch` | Decisões estruturais de arquitetura, contratos, persistência e integração |
+| `ci-cd` | `/skill:ci-cd` | Recomenda CI em PR/branch principal e CD apenas em tags, em workflows separados |
 | `compact-instructions` | `/skill:compact-instructions` | Compacta instruções de contexto preservando efeito e regras |
 | `execute` | `/skill:execute` | Investiga, coordena e executa mudanças em modo direct ou delegated |
 | `incident` | `/skill:incident` | Manager de incidente: descoberta, investigação, correção, deploy e monitoramento |
@@ -177,5 +178,5 @@ O preço vem da tabela versionada `plugins/token-usage/pricing.json` (USD por 1M
 ```bash
 ./scripts/validate.sh   # estrutura, frontmatter, referências e skills-ref
 npm test                # testes de estrutura, scripts e descoberta via RPC do Pi
-npm run test:pi         # exige CLI pi e confirma a descoberta das 19 skills
+npm run test:pi         # exige CLI pi e confirma a descoberta das 20 skills
 ```

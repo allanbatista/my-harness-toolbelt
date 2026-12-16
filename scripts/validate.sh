@@ -24,6 +24,7 @@ log_line() {
 
 EXPECTED_SKILLS=(
   arch
+  ci-cd
   compact-instructions
   execute
   incident
@@ -52,6 +53,7 @@ const root = process.argv[2];
 const pluginDir = path.join(root, "plugins", "my-feature-workflow");
 const expectedSkills = [
   "arch",
+  "ci-cd",
   "compact-instructions",
   "execute",
   "incident",
