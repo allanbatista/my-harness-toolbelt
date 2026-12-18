@@ -33,3 +33,4 @@ Se faltar alguma variável, o cliente aborta antes de enviar a requisição. Pe�
 - Datas de filtro usam `dd/MM/yyyy`, listas repetem o parâmetro e parâmetros-objeto viram campos de query separados.
 - Relate erros com o status HTTP e a mensagem de `errors`, sem reformular a causa. Em 401, verifique e-mail e token. Em 400 de conversão, revise tipos e enums com `describe`.
 - Prefira as rotas v2 de chamados e demandas para leitura. As rotas `zapier` existem para integrações legadas.
+- Licenças, integrantes de equipe e erros "Você não possui permissão" em projetos não têm escrita na API pública. Siga [references/administracao.md](references/administracao.md).
