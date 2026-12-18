@@ -17,7 +17,7 @@ Transforma um documento de planejamento (Google Docs, Markdown ou texto) em dema
 | Depende de | Linha `Depende de` na descrição da demanda e vínculo entre as demandas | `call POST /api/publica/tickets/{demanda}/vincular` |
 
 - O POST de demanda responde corpo vazio. Obtenha a chave listando as demandas do projeto e localizando o título.
-- O vínculo feito em `POST /tickets/{A}/vincular` com `{"ticketKeys":[B]}` aparece em `GET /tickets/{B}/vinculados`. Vincule a partir da demanda da qual a outra depende.
+- O vínculo feito em `POST /tickets/{A}/vincular` com `{"ticketKeys":[B]}` aparece em `GET /tickets/{B}/vinculados` (a tela mostra o vínculo nas duas demandas). Vincule a partir da demanda da qual a outra depende.
 - A subtarefa não tem título nem tags. Tudo o que a define vai na descrição, com até 5000 caracteres e sem `;` (a tela divide o texto em várias tarefas).
 - Tags não são usadas. Demanda e subtarefas ficam agrupadas pela própria estrutura.
 
