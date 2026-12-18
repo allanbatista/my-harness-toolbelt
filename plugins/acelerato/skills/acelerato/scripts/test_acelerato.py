@@ -2,6 +2,7 @@
 """Testes do cliente Acelerato com transporte HTTP simulado."""
 
 import base64
+import http.cookiejar
 import io
 import json
 import os
@@ -238,6 +239,136 @@ class AceleratoTest(unittest.TestCase):
         code, _, err = run("describe", "GET", "/api/publica/inexistente")
         self.assertEqual(code, 1)
         self.assertIn("Operação ausente", err)
+
+
+def cookie(name, value):
+    return http.cookiejar.Cookie(0, name, value, None, False, "exemplo.acelerato.com", False, False, "/", True,
+                                 False, None, False, None, None, {})
+
+
+class WebResponse(Response):
+    def __init__(self, payload, path):
+        super().__init__(payload)
+        self.path = path
+
+    def geturl(self):
+        return BASE + self.path
+
+
+class WebOpener:
+    """Simula a interface: login por formulário, cookies de sessão e rotas JSON de tarefas."""
+
+    def __init__(self, jar, routes, login_ok=True):
+        self.jar, self.routes, self.login_ok, self.requests = jar, routes, login_ok, []
+
+    def open(self, request, timeout):
+        self.requests.append(request)
+        path = urllib.parse.urlparse(request.full_url).path
+        if path == "/login/normal":
+            return WebResponse(b'<input type="hidden" name="_csrf" value="csrf-1"/>', path)
+        if path == "/logar":
+            if not self.login_ok:
+                return WebResponse(b"", "/login/normal")
+            self.jar.set_cookie(cookie("SESSION", "s1"))
+            self.jar.set_cookie(cookie("XSRF-TOKEN", "x%2B1"))
+            return WebResponse(b"", "/home")
+        result = self.routes[path]
+        return result(request) if callable(result) else result
+
+
+PUBLIC_TASKS = {"links": [], "content": [
+    {"ticketTarefaKey": 3, "ticketKey": 30, "kanbanStatusKey": 43, "tipoDeTarefaKey": 0, "esforco": 5, "descricao": "Antiga"},
+]}
+SESSION_TASKS = [{"ticketTarefaKey": 3, "descricao": "Antiga", "etapaTarefa": "Doing", "etapaFim": False, "esforco": 5,
+                  "dataLimite": "30/12/2026", "responsavel": {"usuarioKey": 9}}]
+
+
+def saved(request):
+    body = json.loads(request.data)
+    return WebResponse([{"ticketTarefaKey": body["ticketTarefaKey"] or 7, "descricao": body["tarefas"],
+                         "kanbanStatusKey": body["kanbanStatusKey"], "tipoDeTarefaKey": 0, "esforco": "2",
+                         "responsavelKey": body["responsavelKey"], "dataLimite": "31/12/2026"}], request.selector)
+
+
+@mock.patch.dict(os.environ, {**ENV, "ACELERATO_PASSWORD": "senha;com#especiais"}, clear=False)
+class TarefasTest(unittest.TestCase):
+    def web(self, routes, login_ok=True):
+        holder = {}
+
+        def build_opener(processor):
+            holder["opener"] = WebOpener(processor.cookiejar, routes, login_ok)
+            return holder["opener"]
+
+        patcher = mock.patch("urllib.request.build_opener", build_opener)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        public = mock.patch("urllib.request.urlopen", Transport({"/api/publica/tickets/30/tarefas": Response(PUBLIC_TASKS)}))
+        public.start()
+        self.addCleanup(public.stop)
+        return holder
+
+    def test_criar_logs_in_and_sends_task_with_midday_due_date(self):
+        holder = self.web({"/tickets/30/salvarTarefa": saved})
+        code, out, _ = run("tarefas", "criar", "30", "--descricao", " T2.1 Investigação: contas ", "--etapa", "42",
+                           "--responsavel", "3", "--data-limite", "2026-12-31", "--esforco", "2")
+        self.assertEqual(code, 0)
+        login, save = holder["opener"].requests[1], holder["opener"].requests[2]
+        self.assertEqual(urllib.parse.parse_qs(login.data.decode()),
+                         {"email": ["pessoa@exemplo.com"], "password": ["senha;com#especiais"], "_csrf": ["csrf-1"]})
+        self.assertEqual(save.get_header("X-xsrf-token"), "x+1")
+        self.assertEqual(json.loads(save.data), {
+            "ticketTarefaKey": None, "tarefas": "T2.1 Investigação: contas", "tipoDeTarefaKey": None,
+            "kanbanStatusKey": 42, "responsavelKey": 3, "dataLimite": "2026-12-31T12:00:00.000", "esforco": 2,
+            "camposPersonalizados": []})
+        self.assertEqual(json.loads(out), [{"ticketTarefaKey": 7, "descricao": "T2.1 Investigação: contas",
+                                            "kanbanStatusKey": 42, "tipoDeTarefaKey": None, "esforco": 2,
+                                            "responsavelKey": 3, "dataLimite": "2026-12-31"}])
+
+    def test_invalid_description_and_date_fail_before_saving(self):
+        holder = self.web({})
+        cases = ((["--descricao", "a; b"], "não pode conter ';'"), (["--descricao", "  "], "não pode ser vazia"),
+                 (["--descricao", "x" * 5001], "limite é 5000"),
+                 (["--descricao", "ok", "--data-limite", "31/12/2026"], "AAAA-MM-DD"))
+        for extra, message in cases:
+            code, _, err = run("tarefas", "criar", "30", "--etapa", "42", *extra)
+            self.assertEqual(code, 1)
+            self.assertIn(message, err)
+        paths = {urllib.parse.urlparse(r.full_url).path for r in holder["opener"].requests}
+        self.assertNotIn("/tickets/30/salvarTarefa", paths)
+
+    def test_editar_keeps_fields_not_informed_and_reports_missing_task(self):
+        holder = self.web({"/v2/tickets/30/tarefas/list": WebResponse(SESSION_TASKS, "/v2/tickets/30/tarefas/list"),
+                           "/tickets/30/salvarTarefa": saved})
+        code, _, _ = run("tarefas", "editar", "30", "3", "--descricao", "Nova")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(holder["opener"].requests[-1].data), {
+            "ticketTarefaKey": 3, "tarefas": "Nova", "tipoDeTarefaKey": None, "kanbanStatusKey": 43,
+            "responsavelKey": 9, "dataLimite": "2026-12-30T12:00:00.000", "esforco": 5, "camposPersonalizados": []})
+        code, _, err = run("tarefas", "editar", "30", "99", "--descricao", "x")
+        self.assertEqual((code, err.strip()), (1, "erro: Tarefa 99 não encontrada no ticket 30."))
+
+    def test_etapa_and_excluir_use_interface_routes(self):
+        holder = self.web({"/tickets/30/mudarStatusDasTarefas": WebResponse(True, "/tickets/30/mudarStatusDasTarefas"),
+                           "/tickets/30/excluirTarefa/3": WebResponse(True, "/tickets/30/excluirTarefa/3")})
+        code, out, _ = run("tarefas", "etapa", "30", "3", "4", "--etapa", "47")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(holder["opener"].requests[-1].data), {"ticketTarefaKeys": [3, 4], "kanbanStatusKey": 47})
+        code, out, _ = run("tarefas", "excluir", "30", "3")
+        self.assertEqual((code, json.loads(out)), (0, {"ticketKey": 30, "excluida": 3}))
+        self.assertEqual(holder["opener"].requests[-1].get_method(), "POST")
+
+    def test_login_refused_expired_session_and_missing_password(self):
+        self.web({}, login_ok=False)
+        code, _, err = run("tarefas", "listar", "30")
+        self.assertEqual(code, 1)
+        self.assertIn("Login na interface recusado", err)
+        self.web({"/v2/tickets/30/tarefas/list": WebResponse(b"<html>", "/login/normal")})
+        code, _, err = run("tarefas", "listar", "30")
+        self.assertEqual(code, 1)
+        self.assertIn("redirecionou para o login", err)
+        with mock.patch.dict(os.environ, {"ACELERATO_PASSWORD": ""}):
+            code, _, err = run("tarefas", "listar", "30")
+        self.assertEqual((code, err.strip()), (1, "erro: Defina ACELERATO_PASSWORD para as rotas de tarefas."))
 
 
 if __name__ == "__main__":

@@ -3,9 +3,12 @@
 
 import argparse
 import base64
+import datetime
+import http.cookiejar
 import json
 import mimetypes
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -20,6 +23,9 @@ METHODS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 PAGE_STYLES = (("page", "size"), ("pagina", "resultadosPorPagina"))
 MAX_RETRIES = 3
 TIMEOUT = 60
+LOGIN_PAGE = "/login/normal"
+LOGIN_ACTION = "/logar"
+TASK_DESCRIPTION_LIMIT = 5000
 
 
 class AceleratoError(Exception):
@@ -280,6 +286,144 @@ def paginate(method, path, query, headers, page_size):
         previous, page = batch, page + 1
 
 
+class WebSession:
+    """Sessão da interface web, usada nas rotas de tarefas que a API pública não oferece."""
+
+    def __init__(self):
+        missing = [name for name in ("ACELERATO_EMAIL", "ACELERATO_PASSWORD") if not os.environ.get(name, "")]
+        if missing:
+            raise AceleratoError("Defina " + " e ".join(missing) + " para as rotas de tarefas.")
+        self.base = base_url()
+        self.jar = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+        self.login()
+
+    def open(self, method, path, data=None, headers=None):
+        request = urllib.request.Request(self.base + path, data=data, method=method, headers=headers or {})
+        try:
+            with self.opener.open(request, timeout=TIMEOUT) as response:
+                return urllib.parse.urlparse(response.geturl()).path, response.read()
+        except urllib.error.HTTPError as error:
+            raise AceleratoError(f"HTTP {error.code} em {method} {path}: {error.read().decode('utf-8', 'replace').strip()[:500]}") from error
+        except urllib.error.URLError as error:
+            raise AceleratoError(f"Falha de conexão em {method} {path}: {error.reason}") from error
+
+    def login(self):
+        _, page = self.open("GET", LOGIN_PAGE)
+        match = re.search(rb'name="_csrf" value="([^"]+)"', page)
+        if not match:
+            raise AceleratoError(f"Token CSRF ausente em {LOGIN_PAGE}; a tela de login mudou.")
+        form = urllib.parse.urlencode({
+            "email": os.environ["ACELERATO_EMAIL"].strip(),
+            "password": os.environ["ACELERATO_PASSWORD"],
+            "_csrf": match.group(1).decode(),
+        }).encode()
+        final, _ = self.open("POST", LOGIN_ACTION, form, {"Content-Type": "application/x-www-form-urlencoded"})
+        if final.startswith("/login") or not self.cookie("SESSION"):
+            raise AceleratoError("Login na interface recusado: confira ACELERATO_EMAIL e ACELERATO_PASSWORD.")
+
+    def cookie(self, name):
+        return next((item.value for item in self.jar if item.name == name), None)
+
+    def request(self, method, path, body=None):
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json;charset=UTF-8",
+            "X-XSRF-TOKEN": urllib.parse.unquote(self.cookie("XSRF-TOKEN") or ""),
+        }
+        data = json.dumps(body).encode() if body is not None else (b"" if method == "POST" else None)
+        final, payload = self.open(method, path, data, headers)
+        if final.startswith("/login"):
+            raise AceleratoError(f"Sessão recusada em {method} {path}: a interface redirecionou para o login.")
+        return json.loads(payload) if payload else None
+
+
+def task_description(text):
+    value = (text or "").strip()
+    if not value:
+        raise AceleratoError("--descricao não pode ser vazia.")
+    if ";" in value:
+        raise AceleratoError("--descricao não pode conter ';': a interface divide o texto em várias tarefas.")
+    if len(value) > TASK_DESCRIPTION_LIMIT:
+        raise AceleratoError(f"--descricao tem {len(value)} caracteres; o limite é {TASK_DESCRIPTION_LIMIT}.")
+    return value
+
+
+def task_due_date(value):
+    try:
+        day = datetime.date.fromisoformat(value)
+    except ValueError as error:
+        raise AceleratoError(f"--data-limite exige AAAA-MM-DD: {value}") from error
+    # Meio-dia evita que a conversão de fuso do servidor grave o dia anterior.
+    return f"{day.isoformat()}T12:00:00.000"
+
+
+def task_view(item):
+    due = item.get("dataLimite") or None
+    effort = item.get("esforco")
+    return {
+        "ticketTarefaKey": item.get("ticketTarefaKey"),
+        "descricao": item.get("descricao"),
+        "kanbanStatusKey": item.get("kanbanStatusKey"),
+        "tipoDeTarefaKey": item.get("tipoDeTarefaKey") or None,
+        "esforco": int(effort) if effort not in (None, "") else None,
+        "responsavelKey": item.get("responsavelKey") or (item.get("responsavel") or {}).get("usuarioKey"),
+        "dataLimite": datetime.datetime.strptime(due, "%d/%m/%Y").date().isoformat() if due else None,
+    }
+
+
+def list_tasks(session, ticket):
+    rows = session.request("GET", f"/v2/tickets/{ticket}/tarefas/list")
+    public = {item["ticketTarefaKey"]: item for item in call_public("GET", f"/api/publica/tickets/{ticket}/tarefas")["content"]}
+    tasks = []
+    for row in rows:
+        base = public.get(row["ticketTarefaKey"], {})
+        view = task_view({**row, "kanbanStatusKey": base.get("kanbanStatusKey"), "tipoDeTarefaKey": base.get("tipoDeTarefaKey")})
+        tasks.append({**view, "etapa": row.get("etapaTarefa"), "concluida": row.get("etapaFim")})
+    return tasks
+
+
+def call_public(method, path):
+    _, headers, body = send(method, api_url(path, []), {"Authorization": credentials(), "Accept": "application/json"})
+    return decode(headers, body)
+
+
+def save_task(session, ticket, current, args):
+    body = {
+        "ticketTarefaKey": current.get("ticketTarefaKey"),
+        "tarefas": task_description(args.descricao if args.descricao is not None else current["descricao"]),
+        "tipoDeTarefaKey": args.tipo if args.tipo is not None else current.get("tipoDeTarefaKey"),
+        "kanbanStatusKey": args.etapa if args.etapa is not None else current.get("kanbanStatusKey"),
+        "responsavelKey": args.responsavel if args.responsavel is not None else current.get("responsavelKey"),
+        "dataLimite": task_due_date(args.data_limite) if args.data_limite else (
+            task_due_date(current["dataLimite"]) if current.get("dataLimite") else None),
+        "esforco": args.esforco if args.esforco is not None else current.get("esforco"),
+        "camposPersonalizados": [],
+    }
+    if body["kanbanStatusKey"] is None:
+        raise AceleratoError("--etapa é obrigatória ao criar uma tarefa.")
+    return [task_view(item) for item in session.request("POST", f"/tickets/{ticket}/salvarTarefa", body)]
+
+
+def tasks(args):
+    session = WebSession()
+    if args.action == "listar":
+        return list_tasks(session, args.ticket)
+    if args.action == "criar":
+        return save_task(session, args.ticket, {}, args)
+    if args.action == "editar":
+        current = next((item for item in list_tasks(session, args.ticket) if item["ticketTarefaKey"] == args.tarefa), None)
+        if current is None:
+            raise AceleratoError(f"Tarefa {args.tarefa} não encontrada no ticket {args.ticket}.")
+        return save_task(session, args.ticket, current, args)
+    if args.action == "etapa":
+        session.request("POST", f"/tickets/{args.ticket}/mudarStatusDasTarefas",
+                        {"ticketTarefaKeys": args.tarefas, "kanbanStatusKey": args.etapa})
+        return {"ticketKey": args.ticket, "ticketTarefaKeys": args.tarefas, "kanbanStatusKey": args.etapa}
+    session.request("POST", f"/tickets/{args.ticket}/excluirTarefa/{args.tarefa}")
+    return {"ticketKey": args.ticket, "excluida": args.tarefa}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="APIs públicas do Acelerato (Basic Auth com e-mail e token).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -298,6 +442,27 @@ def main(argv=None):
     run.add_argument("--all", action="store_true", help="Percorre todas as páginas de um GET e junta os itens.")
     run.add_argument("--page-size", type=int, default=100, help="Itens por página com --all.")
     run.add_argument("--out", help="Grava o corpo bruto da resposta no arquivo (downloads).")
+    task = sub.add_parser("tarefas", help="Tarefas de um ticket pela sessão da interface (exige ACELERATO_PASSWORD).")
+    actions = task.add_subparsers(dest="action", required=True)
+    actions.add_parser("listar", help="Lista as tarefas do ticket.").add_argument("ticket", type=int)
+    for name, help_text in (("criar", "Cria uma tarefa."), ("editar", "Altera só os campos informados de uma tarefa.")):
+        action = actions.add_parser(name, help=help_text)
+        action.add_argument("ticket", type=int)
+        if name == "editar":
+            action.add_argument("tarefa", type=int)
+        action.add_argument("--descricao", required=name == "criar", help="Texto da tarefa, sem ';', até 5000 caracteres.")
+        action.add_argument("--etapa", type=int, required=name == "criar", help="kanbanStatusKey do workflow de tarefas.")
+        action.add_argument("--tipo", type=int, help="tipoDeTarefaKey.")
+        action.add_argument("--responsavel", type=int, help="usuarioKey do responsável.")
+        action.add_argument("--data-limite", help="AAAA-MM-DD.")
+        action.add_argument("--esforco", type=int)
+    stage = actions.add_parser("etapa", help="Move tarefas do ticket para uma etapa.")
+    stage.add_argument("ticket", type=int)
+    stage.add_argument("tarefas", type=int, nargs="+")
+    stage.add_argument("--etapa", type=int, required=True, help="kanbanStatusKey de destino.")
+    remove = actions.add_parser("excluir", help="Exclui uma tarefa.")
+    remove.add_argument("ticket", type=int)
+    remove.add_argument("tarefa", type=int)
     args = parser.parse_args(argv)
     try:
         if args.command == "ops":
@@ -309,7 +474,7 @@ def main(argv=None):
         elif args.command == "describe":
             print(describe(load_spec(), args.method, args.path, args.depth))
         else:
-            result = call(args)
+            result = tasks(args) if args.command == "tarefas" else call(args)
             if result is not None:
                 print(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
     except (AceleratoError, OSError) as error:
