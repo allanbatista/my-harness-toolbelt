@@ -1,0 +1,4 @@
+interface:
+  display_name: "Acelerato: quebra de tarefas"
+  short_description: "Quebra o planejamento do time em demandas organizadas no Acelerato"
+  default_prompt: "Use $acelerato:acelerato-quebra-tarefas para quebrar o documento de planejamento em tarefas e subtarefas e criá-las no quadro do Acelerato."
