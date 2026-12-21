@@ -54,6 +54,22 @@ Para resolver nomes em chaves antes de criar ou mover um ticket, consulte `proje
 - O nome do campo multipart dos anexos não consta na especificação (`AnexosMultipartRequest` sem propriedades). Confirme o nome numa chamada autorizada e informe-o em `--file campo=arquivo`.
 - `GET /api/publica/categorias` exige `especieDeTicket`; sem ele, responde 500 "Necessário informar uma espécie de ticket."
 
+## Tarefas pela sessão da interface
+
+As rotas abaixo não estão na especificação pública. A interface as usa com o cookie `SESSION` e o header `X-XSRF-TOKEN` (valor do cookie `XSRF-TOKEN`), obtidos no login. Basic Auth recebe 302 para `/login/normal`, e `POST /api/publica/tickets/{ticketKey}/tarefas` responde 500 como qualquer rota só de leitura. O comando `tarefas` do cliente encapsula o fluxo. Mapeamento feito em 2026-12-18 pelo DevTools e pelo bundle `assets/bundles/angular.js`.
+
+| Ação | Método e rota | Corpo JSON | Resposta |
+| :--- | :--- | :--- | :--- |
+| Login | `GET /login/normal` (campo oculto `_csrf`) e `POST /logar` (form `email`, `password`, `_csrf`) | — | Redireciona para `/home`; falha volta para `/login` |
+| Listar | `GET /v2/tickets/{ticketKey}/tarefas/list` | — | Lista com `etapaTarefa`, `etapaFim`, `responsavel`, `dataLimite` (`dd/MM/yyyy`), `esforco` |
+| Criar ou editar | `POST /tickets/{ticketKey}/salvarTarefa` | `ticketTarefaKey` (null para criar), `tarefas` (descrição; `;` separa várias tarefas, inclusive na edição), `tipoDeTarefaKey`, `kanbanStatusKey`, `responsavelKey`, `dataLimite` (`yyyy-MM-dd'T'HH:mm:ss.SSS`; só a data grava o dia anterior por fuso), `esforco`, `camposPersonalizados` | Lista das tarefas salvas, com `ticketTarefaKey` |
+| Mudar etapa | `POST /tickets/{ticketKey}/mudarStatusDaTarefa/{ticketTarefaKey}` | `kanbanStatusKey` | `true` |
+| Mudar etapa em lote | `POST /tickets/{ticketKey}/mudarStatusDasTarefas` | `ticketTarefaKeys`, `kanbanStatusKey` | `true` |
+| Excluir | `POST /tickets/{ticketKey}/excluirTarefa/{ticketTarefaKey}` | — | `true` |
+| Reordenar | `POST /tickets/{ticketKey}/ordenarTarefas` | lista com `ticketKey`, `ticketTarefaKey`, `kanbanStatusKey` e a ordem | não usada pelo cliente |
+
+A leitura pública (`GET /api/publica/tickets/{ticketKey}/tarefas`) traz `kanbanStatusKey` e `tipoDeTarefaKey`, mas não traz o responsável e devolve `dataLimite` nulo.
+
 ## Catálogo de operações
 
 ### Apontamentos
