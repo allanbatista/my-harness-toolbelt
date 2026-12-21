@@ -1,39 +1,48 @@
 # Licenças, equipes e permissões
 
-A API pública não altera licenças nem integrantes de equipe. `PUT /api/publica/usuarios/{usuarioKey}` não tem esses campos, e nenhuma rota `/api/publica/equipes` aceita escrita. Essas alterações passam pelas telas administrativas, que enviam formulários com a sessão do navegador e um token `_csrf`. As rotas internas (`/api/usuarios/...`, `/equipes/...`, `/usuarios/...`) respondem 302 para o login quando recebem Basic Auth com token.
+A API pública não altera licenças nem integrantes de equipe: `PUT /api/publica/usuarios/{usuarioKey}` não tem esses campos, e nenhuma rota `/api/publica/equipes` aceita escrita. O cliente faz essas alterações por HTTP, sem navegador, com os mesmos formulários da tela. Ele entra com `ACELERATO_EMAIL` e `ACELERATO_PASSWORD` de um administrador. As rotas internas respondem 302 para o login quando recebem Basic Auth com token.
+
+## Comandos
+
+```bash
+python3 scripts/acelerato.py licencas incluir <usuarioKey> PROJETO|ATENDIMENTO [--simular]
+python3 scripts/acelerato.py equipes incluir <equipeKey> <usuarioKey> [--simular]
+```
+
+- Para incluir na equipe um usuário sem licença, atribua antes a licença do `tipoDeEquipe`: `PROJETOS` usa `PROJETO`, `ATENDIMENTO` usa `ATENDIMENTO`. A equipe só aceita usuários licenciados.
+- Licença consome vaga paga. Atribua só com autorização do usuário.
+- `--simular` mostra a requisição sem enviá-la. Se a licença ou o vínculo já existir, nada é enviado e a resposta traz `alterado: false`.
+- Depois de gravar, o cliente relê o formulário e falha se algo além do pretendido mudou ou se a alteração não foi aplicada.
+- Ao atribuir a primeira licença, a flag "Seguidor de todos os tickets" das organizações é desmarcada, como na tela, porque só existe para usuários sem licença. A resposta informa em `seguidorDeTodosOsTicketsDesmarcado`. Avise o usuário.
+- `licencas incluir` recusa usuários com telefones, redes sociais, tags ou tipos de apontamento próprios. A tela monta esses campos por JavaScript, e enviar o formulário sem eles os apagaria. Nesse caso, altere em `/usuarios/<usuarioKey>`.
+
+Para criar o usuário, use `POST /api/publica/usuarios`.
+
+## Rotas
+
+Mapeamento feito em 2026-12-21, comparando os formulários lidos por HTTP com os enviados pela tela.
+
+| Ação | Leitura | Gravação (`application/x-www-form-urlencoded`) |
+| :--- | :--- | :--- |
+| Licença | `GET /usuarios/{usuarioKey}`, `#formUsuario` | `POST /usuarios/`, campo `licencas` repetido por licença |
+| Integrante | `GET /equipes/{equipeKey}`, `#formEquipe` | `POST /equipes/`, um `integrantes[<usuarioKey>].usuarioKey=<usuarioKey>` por integrante |
+
+As duas gravações substituem o cadastro inteiro. Reenvie todos os campos do formulário, inclusive `_csrf`: o que ficar de fora é apagado. Para mapear outra ação que só existe na tela, capture a requisição no DevTools, compare os campos com os do HTML e use `load_form` e `save_form` do cliente.
 
 ## Diagnóstico de "Você não possui permissão para realizar essa operação"
 
 Este fluxo vale para o quadro, o dashboard ou as demandas de um projeto.
 
 ```bash
-A="python3 <skill>/scripts/acelerato.py"
-$A call GET /api/publica/projetos/<projetoKey>          # equipeKey dona do projeto
-$A call GET /api/publica/equipes/<equipeKey>/usuarios   # integrantes atuais
-$A call GET /api/publica/usuarios/<usuarioKey>          # usuarioEquipes, administrador, gerente
+python3 scripts/acelerato.py call GET /api/publica/projetos/<projetoKey>          # equipeKey dona do projeto
+python3 scripts/acelerato.py call GET /api/publica/equipes/<equipeKey>/usuarios   # integrantes atuais
+python3 scripts/acelerato.py call GET /api/publica/usuarios -q licencas=PROJETO --all   # usuários com a licença
 ```
 
-Se o usuário não estiver em `equipes/<equipeKey>/usuarios` e não for administrador, a causa é a falta de vínculo com a equipe. A inclusão na equipe exige licença paga: a tela de equipe só oferece usuários licenciados, avisando "Apenas usuários pagos podem ser adicionados como integrantes de equipes". A API pública não expõe as licenças. Na sessão do navegador, `GET /api/usuarios/permissoes/perfil/<usuarioKey>` retorna `abaDemandas: false` quando falta a licença `PROJETO`.
-
-## Alteração pela sessão do navegador
-
-Atribuir licença consome vaga paga. Faça isso só com autorização expressa do usuário. Use uma sessão de administrador já autenticada pelo usuário e preencha os formulários pela própria página, para que o `_csrf` e os demais campos atuais sigam no POST.
-
-| Ação | Tela | Formulário enviado |
-| :--- | :--- | :--- |
-| Atribuir licença | `/usuarios/<usuarioKey>` → Licenças | `POST /usuarios/` (`#formUsuario`), campo `licencas` repetido com `PROJETO` e/ou `ATENDIMENTO` |
-| Incluir na equipe | `/equipes/<equipeKey>` → Novo integrante → Confirmar → Salvar | `POST /equipes/` (`#formEquipe`) com um `integrantes[<usuarioKey>].usuarioKey=<usuarioKey>` por integrante |
-
-O POST de usuário reenvia o cadastro inteiro, e o de equipe, todos os integrantes. Enviar um formulário montado à mão apaga o que ficar de fora. Na página:
-
-- Licença: `$('#licencas').select2('val', ['PROJETO'])`, depois `$('#licencas').trigger($.Event('change', {added: {id: 'PROJETO'}, val: ['PROJETO']}))` e clique no botão Salvar do formulário. Um `change` sem `added` lança `TypeError` no handler da página.
-- Equipe: `showModalIntegrantes()`, `incluirIntegrante(<li data-usuario-key="<usuarioKey>">)`, `confirmarNovosIntegrantes()` e `salvar('<tipoDeEquipe>')`. Se o `li` do usuário não existir no modal, falta a licença.
-
-Efeito colateral: a flag "Seguidor de todos os tickets" da organização só existe para usuários sem licença. Ao salvar a licença, a página a desmarca e o histórico registra a mudança de "sim" para "não". Informe isso ao usuário.
+Se o usuário não estiver na equipe e não for administrador, a causa é a falta de vínculo. Inclua-o com os comandos acima.
 
 ## Conferência
 
 - `GET /api/publica/equipes/<equipeKey>/usuarios` passa a listar o usuário.
-- Na sessão, `GET /api/usuarios/permissoes/perfil/<usuarioKey>` retorna `abaDemandas: true`.
-- Na sessão, `GET /users/<usuarioKey>/log?pagina=1` registra "incluiu a licença do tipo PROJETO" e "incluiu o usuário na equipe".
+- `GET /api/publica/usuarios?licencas=PROJETO` passa a listar o usuário.
 - O próprio usuário recarrega a tela que falhava.
