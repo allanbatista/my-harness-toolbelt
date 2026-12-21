@@ -4,6 +4,7 @@
 import argparse
 import base64
 import datetime
+import html.parser
 import http.cookiejar
 import json
 import mimetypes
@@ -287,12 +288,12 @@ def paginate(method, path, query, headers, page_size):
 
 
 class WebSession:
-    """Sessão da interface web, usada nas rotas de tarefas que a API pública não oferece."""
+    """Sessão da interface web, usada nas rotas que a API pública não oferece."""
 
     def __init__(self):
         missing = [name for name in ("ACELERATO_EMAIL", "ACELERATO_PASSWORD") if not os.environ.get(name, "")]
         if missing:
-            raise AceleratoError("Defina " + " e ".join(missing) + " para as rotas de tarefas.")
+            raise AceleratoError("Defina " + " e ".join(missing) + " para as rotas da interface.")
         self.base = base_url()
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
@@ -424,6 +425,154 @@ def tasks(args):
     return {"ticketKey": args.ticket, "excluida": args.tarefa}
 
 
+class FormParser(html.parser.HTMLParser):
+    """Lê os campos que o navegador enviaria de um formulário e os usuários oferecidos no modal da equipe."""
+
+    def __init__(self, form_id):
+        super().__init__()
+        self.form_id = form_id
+        self.fields, self.candidates = [], set()
+        self.state = "before"
+        self.nested = 0
+        self.select = self.textarea = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if "person" in (attrs.get("class") or "").split() and attrs.get("data-usuario-key"):
+            self.candidates.add(attrs["data-usuario-key"])
+        if tag == "form":
+            self.open_form(attrs)
+        elif self.state != "inside":
+            return
+        elif tag == "input":
+            self.add_input(attrs)
+        elif tag == "select":
+            self.select = {"attrs": attrs, "options": []}
+        elif tag == "option" and self.select:
+            self.select["options"].append(attrs)
+        elif tag == "textarea":
+            self.textarea = {"attrs": attrs, "text": ""}
+
+    def open_form(self, attrs):
+        if self.state == "before" and attrs.get("id") == self.form_id:
+            self.state = "inside"
+        elif self.state == "inside" and not self.nested:
+            # O HTML5 ignora o primeiro form aninhado: os campos dele e os seguintes são do form externo.
+            self.nested = 1
+        elif self.state == "inside":
+            self.state = "other"
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            if self.state == "inside" and self.nested == 1:
+                self.nested = 2
+            elif self.state == "other":
+                self.state = "inside"
+            elif self.state == "inside":
+                self.state = "after"
+        elif tag == "select" and self.select:
+            self.add_select(self.select["attrs"], self.select["options"])
+            self.select = None
+        elif tag == "textarea" and self.textarea:
+            text = self.textarea["text"]
+            self.add(self.textarea["attrs"], text[1:] if text.startswith("\n") else text)
+            self.textarea = None
+
+    def handle_data(self, data):
+        if self.textarea:
+            self.textarea["text"] += data
+
+    def add(self, attrs, value):
+        name = attrs.get("name")
+        # Campos com ng-model ou {{ }} são modelos do Angular, sem valor no HTML do servidor.
+        if name and "{{" not in name and "ng-model" not in attrs and "disabled" not in attrs:
+            self.fields.append((name, value))
+
+    def add_input(self, attrs):
+        kind = (attrs.get("type") or "text").lower()
+        if kind in ("file", "button", "submit", "reset", "image"):
+            return
+        if kind in ("checkbox", "radio"):
+            if "checked" in attrs:
+                self.add(attrs, attrs.get("value", "on"))
+            return
+        self.add(attrs, attrs.get("value") or "")
+
+    def add_select(self, attrs, options):
+        chosen = [option for option in options if "selected" in option]
+        if "multiple" not in attrs:
+            chosen = chosen[-1:] or options[:1]
+        for option in chosen:
+            if "disabled" not in option:
+                self.add(attrs, option.get("value") or "")
+
+
+def load_form(session, path, form_id):
+    final, page = session.open("GET", path)
+    if final.startswith("/login"):
+        raise AceleratoError(f"Sessão recusada em GET {path}: a interface redirecionou para o login.")
+    if final != path:
+        raise AceleratoError(f"{path} não encontrado: a interface redirecionou para {final}.")
+    form = FormParser(form_id)
+    form.feed(page.decode("utf-8", "replace"))
+    if not any(name == "_csrf" for name, _ in form.fields):
+        raise AceleratoError(f"Formulário {form_id} ausente em {path}; sem permissão de administrador ou a tela mudou.")
+    return form
+
+
+def visible_fields(fields):
+    return [{"campo": name, "valor": value} for name, value in fields if name != "_csrf"]
+
+
+def save_form(session, path, form_id, action, fields, simulate):
+    """Envia o formulário completo e relê a tela para provar que só o pretendido mudou."""
+    if simulate:
+        return {"simulado": True, "requisicao": f"POST {action}", "campos": visible_fields(fields)}
+    final, _ = session.open("POST", action, urllib.parse.urlencode(fields).encode(),
+                            {"Content-Type": "application/x-www-form-urlencoded"})
+    if final.startswith("/login"):
+        raise AceleratoError(f"Sessão recusada em POST {action}: a interface redirecionou para o login.")
+    expected = sorted(field for field in fields if field[0] != "_csrf")
+    actual = sorted(field for field in load_form(session, path, form_id).fields if field[0] != "_csrf")
+    if actual != expected:
+        missing = [field for field in expected if field not in actual]
+        extra = [field for field in actual if field not in expected]
+        raise AceleratoError(f"POST {action} enviado, mas {path} difere do esperado. Ausentes: {missing}. Inesperados: {extra}.")
+    return {"alterado": True}
+
+
+def add_license(args):
+    session = WebSession()
+    path = f"/usuarios/{args.usuario}"
+    fields = load_form(session, path, "formUsuario").fields
+    result = {"usuarioKey": args.usuario, "licenca": args.licenca}
+    if ("licencas", args.licenca) in fields:
+        return {**result, "alterado": False}
+    user = session.request("GET", f"/api/usuarios/{args.usuario}")
+    # A tela monta estes campos por JavaScript; reenviar o formulário sem eles os apagaria.
+    blocked = [name for name in ("telefones", "redesSociais", "tags", "tiposDeApontamento") if user.get(name)]
+    if blocked:
+        raise AceleratoError(f"Usuário {args.usuario} tem {', '.join(blocked)}, que este comando não preserva. Altere pela tela {path}.")
+    # Como na tela, a flag só existe para usuários sem licença.
+    follower = [field for field in fields if field[0].endswith(".seguidorDeTodosOsTickets")]
+    fields = [field for field in fields if field not in follower] + [("licencas", args.licenca)]
+    saved = save_form(session, path, "formUsuario", "/usuarios/", fields, args.simular)
+    return {**result, **saved, "seguidorDeTodosOsTicketsDesmarcado": bool(follower)}
+
+
+def add_member(args):
+    session = WebSession()
+    path = f"/equipes/{args.equipe}"
+    form = load_form(session, path, "formEquipe")
+    member = (f"integrantes[{args.usuario}].usuarioKey", str(args.usuario))
+    result = {"equipeKey": args.equipe, "usuarioKey": args.usuario}
+    if member in form.fields:
+        return {**result, "alterado": False}
+    if str(args.usuario) not in form.candidates:
+        raise AceleratoError(f"A equipe {args.equipe} não oferece o usuário {args.usuario}: ele não existe, está inativo ou não tem licença paga.")
+    return {**result, **save_form(session, path, "formEquipe", "/equipes/", form.fields + [member], args.simular)}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="APIs públicas do Acelerato (Basic Auth com e-mail e token).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -463,6 +612,20 @@ def main(argv=None):
     remove = actions.add_parser("excluir", help="Exclui uma tarefa.")
     remove.add_argument("ticket", type=int)
     remove.add_argument("tarefa", type=int)
+    license_ = sub.add_parser("licencas", help="Licenças de usuário pela sessão da interface (exige ACELERATO_PASSWORD).")
+    grant = license_.add_subparsers(dest="action", required=True).add_parser("incluir", help="Atribui uma licença paga ao usuário.")
+    grant.add_argument("usuario", type=int, help="usuarioKey.")
+    grant.add_argument("licenca", choices=("PROJETO", "ATENDIMENTO"))
+    grant.set_defaults(run=add_license)
+    team = sub.add_parser("equipes", help="Integrantes de equipe pela sessão da interface (exige ACELERATO_PASSWORD).")
+    join = team.add_subparsers(dest="action", required=True).add_parser("incluir", help="Inclui um usuário licenciado na equipe.")
+    join.add_argument("equipe", type=int, help="equipeKey.")
+    join.add_argument("usuario", type=int, help="usuarioKey.")
+    join.set_defaults(run=add_member)
+    for action in (grant, join):
+        action.add_argument("--simular", action="store_true", help="Mostra a requisição sem enviá-la.")
+    task.set_defaults(run=tasks)
+    run.set_defaults(run=call)
     args = parser.parse_args(argv)
     try:
         if args.command == "ops":
@@ -474,7 +637,7 @@ def main(argv=None):
         elif args.command == "describe":
             print(describe(load_spec(), args.method, args.path, args.depth))
         else:
-            result = tasks(args) if args.command == "tarefas" else call(args)
+            result = args.run(args)
             if result is not None:
                 print(result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2))
     except (AceleratoError, OSError) as error:

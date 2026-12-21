@@ -290,8 +290,7 @@ def saved(request):
                          "responsavelKey": body["responsavelKey"], "dataLimite": "31/12/2026"}], request.selector)
 
 
-@mock.patch.dict(os.environ, {**ENV, "ACELERATO_PASSWORD": "senha;com#especiais"}, clear=False)
-class TarefasTest(unittest.TestCase):
+class WebTestCase(unittest.TestCase):
     def web(self, routes, login_ok=True):
         holder = {}
 
@@ -307,6 +306,9 @@ class TarefasTest(unittest.TestCase):
         self.addCleanup(public.stop)
         return holder
 
+
+@mock.patch.dict(os.environ, {**ENV, "ACELERATO_PASSWORD": "senha;com#especiais"}, clear=False)
+class TarefasTest(WebTestCase):
     def test_criar_logs_in_and_sends_task_with_midday_due_date(self):
         holder = self.web({"/tickets/30/salvarTarefa": saved})
         code, out, _ = run("tarefas", "criar", "30", "--descricao", " T2.1 Investigação: contas ", "--etapa", "42",
@@ -368,7 +370,109 @@ class TarefasTest(unittest.TestCase):
         self.assertIn("redirecionou para o login", err)
         with mock.patch.dict(os.environ, {"ACELERATO_PASSWORD": ""}):
             code, _, err = run("tarefas", "listar", "30")
-        self.assertEqual((code, err.strip()), (1, "erro: Defina ACELERATO_PASSWORD para as rotas de tarefas."))
+        self.assertEqual((code, err.strip()), (1, "erro: Defina ACELERATO_PASSWORD para as rotas da interface."))
+
+
+USER_PAGE = """<form id="outro"><input name="fora" value="x"></form>
+<form action="/usuarios/" method="post" id="formUsuario"><input type="hidden" name="_csrf" value="csrf-2"/>
+<form id="form-user-img"><input type="file" name="Filedata"/></form>
+<input name="nome" value="Ana &amp; Bia"/><input name="bloqueado" value="x" disabled/>
+<select name="ativo"><option value="true">Ativo</option><option value="false">Inativo</option></select>
+<input type="checkbox" name="usuariosOrganizacao[0].gerente" checked='checked'/><input type="checkbox" name="moderado"/>
+%s<input name="telefones" ng-model="usuario.telefones[$index]"/><input type="hidden" name="redesSociais[{{$index}}].uri" value="{{rs.uri}}"/>
+<select name="licencas" multiple><option value="ATENDIMENTO">A</option><option value="PROJETO"%s>P</option></select>
+<textarea name="observacoes">
+linha 1</textarea>
+<form id="formBusinessHours"><input name="usuarioHorarioKey" value="1"/></form></form>"""
+FOLLOWER = '<input type="checkbox" name="usuariosOrganizacao[0].seguidorDeTodosOsTickets" checked/>'
+USER_FIELDS = [("_csrf", "csrf-2"), ("nome", "Ana & Bia"), ("ativo", "true"), ("usuariosOrganizacao[0].gerente", "on"),
+               ("observacoes", "linha 1"), ("licencas", "PROJETO")]
+TEAM_PAGE = """<form action="/equipes/" id="formEquipe"><input type="hidden" name="_csrf" value="csrf-3"/>
+<input type="hidden" name="equipeKey" value="8"/><input type="hidden" name="integrantes[3].usuarioKey" value="3"/>%s</form>
+<ul id="modal-integrantes"><li class="person ativa" data-usuario-key="3"></li><li class="person inativa" data-usuario-key="4"></li></ul>
+<script id="integrante-template" type="text/x-handlebars-template"><li class="person" data-usuario-key="77"></li></script>"""
+TEAM_MEMBER = '<input type="hidden" name="integrantes[4].usuarioKey" value="4"/>'
+
+
+class Page:
+    """Tela que passa a devolver o estado salvo depois do POST do formulário."""
+
+    def __init__(self, before, after, action):
+        self.html, self.after, self.action = before, after, action
+
+    def routes(self, path):
+        return {path: lambda request: WebResponse(self.html.encode(), path), self.action: self.save}
+
+    def save(self, request):
+        self.html = self.after
+        return WebResponse(b"", self.action)
+
+
+@mock.patch.dict(os.environ, {**ENV, "ACELERATO_PASSWORD": "senha"}, clear=False)
+class AdministracaoTest(WebTestCase):
+    def posts(self, holder, path):
+        return [urllib.parse.parse_qsl(r.data.decode(), keep_blank_values=True) for r in holder["opener"].requests
+                if r.get_method() == "POST" and urllib.parse.urlparse(r.full_url).path == path]
+
+    def user_routes(self, before, after, **user):
+        profile = {"telefones": [], "redesSociais": [], "tags": [], "tiposDeApontamento": [], **user}
+        return {**Page(before, after, "/usuarios/").routes("/usuarios/4"),
+                "/api/usuarios/4": WebResponse(profile, "/api/usuarios/4")}
+
+    def test_licenca_resends_whole_form_and_drops_follower_flag(self):
+        holder = self.web(self.user_routes(USER_PAGE % (FOLLOWER, ""), USER_PAGE % ("", " selected")))
+        code, out, err = run("licencas", "incluir", "4", "PROJETO")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.posts(holder, "/usuarios/"), [USER_FIELDS])
+        self.assertEqual(json.loads(out), {"usuarioKey": 4, "licenca": "PROJETO", "alterado": True,
+                                           "seguidorDeTodosOsTicketsDesmarcado": True})
+
+    def test_licenca_already_granted_or_simulated_does_not_post(self):
+        holder = self.web(self.user_routes(USER_PAGE % ("", " selected"), ""))
+        code, out, _ = run("licencas", "incluir", "4", "PROJETO")
+        self.assertEqual((code, json.loads(out)["alterado"]), (0, False))
+        code, out, _ = run("licencas", "incluir", "4", "ATENDIMENTO", "--simular")
+        self.assertEqual(code, 0)
+        self.assertIn({"campo": "licencas", "valor": "ATENDIMENTO"}, json.loads(out)["campos"])
+        self.assertNotIn("csrf-2", out)
+        self.assertEqual(self.posts(holder, "/usuarios/"), [])
+
+    def test_licenca_refuses_user_with_fields_rendered_by_javascript(self):
+        for name, value in (("telefones", ["11"]), ("redesSociais", [{}]), ("tags", ["a"]), ("tiposDeApontamento", [{}])):
+            holder = self.web(self.user_routes(USER_PAGE % ("", ""), "", **{name: value}))
+            code, _, err = run("licencas", "incluir", "4", "PROJETO")
+            self.assertEqual(code, 1)
+            self.assertIn(f"tem {name}, que este comando não preserva", err)
+            self.assertEqual(self.posts(holder, "/usuarios/"), [])
+
+    def test_equipe_adds_member_keeping_the_others(self):
+        holder = self.web(Page(TEAM_PAGE % "", TEAM_PAGE % TEAM_MEMBER, "/equipes/").routes("/equipes/8"))
+        code, out, err = run("equipes", "incluir", "8", "4")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.posts(holder, "/equipes/"), [[
+            ("_csrf", "csrf-3"), ("equipeKey", "8"), ("integrantes[3].usuarioKey", "3"), ("integrantes[4].usuarioKey", "4")]])
+        self.assertEqual(json.loads(out), {"equipeKey": 8, "usuarioKey": 4, "alterado": True})
+        code, out, _ = run("equipes", "incluir", "8", "3")
+        self.assertEqual((code, json.loads(out)["alterado"]), (0, False))
+
+    def test_equipe_refuses_unlicensed_user_and_reports_save_without_effect(self):
+        holder = self.web(Page(TEAM_PAGE % "", TEAM_PAGE % "", "/equipes/").routes("/equipes/8"))
+        code, _, err = run("equipes", "incluir", "8", "77")
+        self.assertEqual(code, 1)
+        self.assertIn("não oferece o usuário 77", err)
+        self.assertEqual(self.posts(holder, "/equipes/"), [])
+        code, _, err = run("equipes", "incluir", "8", "4")
+        self.assertEqual(code, 1)
+        self.assertIn("Ausentes: [('integrantes[4].usuarioKey', '4')]", err)
+
+    def test_missing_entity_expired_session_and_missing_form(self):
+        cases = ((WebResponse(b"", "/usuarios/"), "não encontrado"), (WebResponse(b"", "/login/normal"), "redirecionou para o login"),
+                 (WebResponse(b"<html></html>", "/usuarios/4"), "Formulário formUsuario ausente"))
+        for response, message in cases:
+            self.web({"/usuarios/4": response})
+            code, _, err = run("licencas", "incluir", "4", "PROJETO")
+            self.assertEqual(code, 1)
+            self.assertIn(message, err)
 
 
 if __name__ == "__main__":
