@@ -13,6 +13,14 @@ Leia [manager](../manager/SKILL.md) na mesma sessão raiz e siga seu contrato de
 2. Reutilize o `SKILL.md` da operação quando existir. Caso contrário, delegue sua autoria antes do primeiro item. Baseie as instruções iniciais no procedimento conhecido e em uma entrada representativa. Inclua as etapas comuns, as variações conhecidas e as checagens que o executor deve fazer antes de entregar.
 3. Registre o caminho e a revisão da skill no acompanhamento existente do manager. Identifique a revisão pelo conteúdo atual, inclusive alterações locais, por exemplo com `sha256sum`. Em cada despacho ou retomada, passe o caminho e a revisão esperada e exija que o executor releia o arquivo e informe a revisão usada com a evidência do item. O validador recebe os critérios de aceite e a revisão correspondente.
 
+## Propague toda falha a todos os despachos
+
+1. Ao encontrar uma falha (modelo/provedor inválido, timeout, caminho/write set incorreto, symlink, instrução obsoleta, ferramenta ausente, segredo/PII em artefatos, afirmação divergente da evidência), identifique a causa raiz antes de retomar. Corrija o documento/artefato afetado e transforme a causa em regra verificável da skill.
+2. Corrija a skill da operação uma única vez e propague a correção a todos os despachos, prompts em arquivo, filhos ativos e retomadas — não apenas ao item afetado.
+3. Verifique a propagação de forma determinística: revise a revisão sha vigente em todos os prompts (`grep`/hash), o provedor/modelo qualificado aceito pelo registro, o `timeoutMs` explícito, os caminhos canônicos de escrita e a proibição de symlinks/diretórios fora da raiz.
+4. Só então retome ou redespache os agentes, informando caminho, revisão esperada da skill e como continuar a partir do estado parcial preservado.
+5. Registre no acompanhamento do manager a falha, a causa, a revisão nova da skill e os despachos corrigidos.
+
 ## Use a validação para reduzir erros
 
 1. Aplique um procedimento novo ou alterado primeiro a um item representativo. O validador confere o resultado em modo somente leitura e registra critério, esperado, observado e evidência. Para falhas, confirme a causa. Se a instrução já cobre a causa ou o problema é específico do item, peça a correção com a revisão atual.
