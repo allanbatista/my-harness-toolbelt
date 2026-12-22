@@ -27,6 +27,8 @@ TIMEOUT = 60
 LOGIN_PAGE = "/login/normal"
 LOGIN_ACTION = "/logar"
 TASK_DESCRIPTION_LIMIT = 5000
+ROLES_PATH = "/papeis/tipo/ADMINISTRATIVO.ajax"
+PROJECT_ANALYST_ROLE = -1
 
 
 class AceleratoError(Exception):
@@ -541,6 +543,14 @@ def save_form(session, path, form_id, action, fields, simulate):
     return {"alterado": True}
 
 
+def check_rendered_fields(session, user_key):
+    user = session.request("GET", f"/api/usuarios/{user_key}")
+    # A tela monta estes campos por JavaScript; reenviar o formulário sem eles os apagaria.
+    blocked = [name for name in ("telefones", "redesSociais", "tags", "tiposDeApontamento") if user.get(name)]
+    if blocked:
+        raise AceleratoError(f"Usuário {user_key} tem {', '.join(blocked)}, que este comando não preserva. Altere pela tela /usuarios/{user_key}.")
+
+
 def add_license(args):
     session = WebSession()
     path = f"/usuarios/{args.usuario}"
@@ -548,16 +558,49 @@ def add_license(args):
     result = {"usuarioKey": args.usuario, "licenca": args.licenca}
     if ("licencas", args.licenca) in fields:
         return {**result, "alterado": False}
-    user = session.request("GET", f"/api/usuarios/{args.usuario}")
-    # A tela monta estes campos por JavaScript; reenviar o formulário sem eles os apagaria.
-    blocked = [name for name in ("telefones", "redesSociais", "tags", "tiposDeApontamento") if user.get(name)]
-    if blocked:
-        raise AceleratoError(f"Usuário {args.usuario} tem {', '.join(blocked)}, que este comando não preserva. Altere pela tela {path}.")
+    check_rendered_fields(session, args.usuario)
     # Como na tela, a flag só existe para usuários sem licença.
     follower = [field for field in fields if field[0].endswith(".seguidorDeTodosOsTickets")]
     fields = [field for field in fields if field not in follower] + [("licencas", args.licenca)]
     saved = save_form(session, path, "formUsuario", "/usuarios/", fields, args.simular)
     return {**result, **saved, "seguidorDeTodosOsTicketsDesmarcado": bool(follower)}
+
+
+def permission_names(node):
+    """Mapeia permissaoKey para descrição; a resposta aninha cada permissão só na primeira ocorrência."""
+    names = {}
+    if isinstance(node, dict):
+        if "permissaoKey" in node:
+            names[node["permissaoKey"]] = node["descricao"]
+        node = list(node.values())
+    if isinstance(node, list):
+        for item in node:
+            names.update(permission_names(item))
+    return names
+
+
+def list_roles(session):
+    roles = session.request("GET", ROLES_PATH)
+    names = permission_names(roles)
+    return [{"papelKey": role["papelKey"], "descricao": role["descricao"],
+             "permissoes": sorted(names.get(key, str(key)) for key in role["keysDasPermissoes"])} for role in roles]
+
+
+def add_role(args):
+    session = WebSession()
+    role = next((item for item in list_roles(session) if item["papelKey"] == args.papel), None)
+    if role is None:
+        raise AceleratoError(f"Papel {args.papel} não encontrado. Use papeis listar.")
+    path = f"/usuarios/{args.usuario}"
+    fields = load_form(session, path, "formUsuario").fields
+    result = {"usuarioKey": args.usuario, "papelKey": args.papel, "papel": role["descricao"]}
+    if ("papeis", str(args.papel)) in fields:
+        return {**result, "alterado": False}
+    if args.papel == PROJECT_ANALYST_ROLE or ("papeis", str(PROJECT_ANALYST_ROLE)) in fields:
+        raise AceleratoError(f"O papel Analista de Projeto tem regras de combinação que só a tela aplica. Altere em {path}.")
+    check_rendered_fields(session, args.usuario)
+    fields = fields + [("papeis", str(args.papel))]
+    return {**result, **save_form(session, path, "formUsuario", "/usuarios/", fields, args.simular)}
 
 
 def add_member(args):
@@ -622,7 +665,14 @@ def main(argv=None):
     join.add_argument("equipe", type=int, help="equipeKey.")
     join.add_argument("usuario", type=int, help="usuarioKey.")
     join.set_defaults(run=add_member)
-    for action in (grant, join):
+    role = sub.add_parser("papeis", help="Papéis de usuário pela sessão da interface (exige ACELERATO_PASSWORD).")
+    role_actions = role.add_subparsers(dest="action", required=True)
+    role_actions.add_parser("listar", help="Lista os papéis e suas permissões.").set_defaults(run=lambda _: list_roles(WebSession()))
+    assign = role_actions.add_parser("incluir", help="Atribui um papel ao usuário, mantendo os demais.")
+    assign.add_argument("usuario", type=int, help="usuarioKey.")
+    assign.add_argument("papel", type=int, help="papelKey, conforme papeis listar.")
+    assign.set_defaults(run=add_role)
+    for action in (grant, join, assign):
         action.add_argument("--simular", action="store_true", help="Mostra a requisição sem enviá-la.")
     task.set_defaults(run=tasks)
     run.set_defaults(run=call)

@@ -387,6 +387,14 @@ linha 1</textarea>
 FOLLOWER = '<input type="checkbox" name="usuariosOrganizacao[0].seguidorDeTodosOsTickets" checked/>'
 USER_FIELDS = [("_csrf", "csrf-2"), ("nome", "Ana & Bia"), ("ativo", "true"), ("usuariosOrganizacao[0].gerente", "on"),
                ("observacoes", "linha 1"), ("licencas", "PROJETO")]
+ROLE = '<input type="hidden" name="papeis" value="%s"/>'
+ROLES = [
+    {"papelKey": 1, "descricao": "Administrador", "keysDasPermissoes": [201, 249], "permissoes": [
+        {"permissaoKey": 201, "descricao": "Criar tags de ticket", "pai": None, "dependentes": [
+            {"permissaoKey": 249, "descricao": "Cadastrar tag", "pai": 7, "dependentes": []}]}, 9]},
+    {"papelKey": 4, "descricao": "Atendente", "keysDasPermissoes": [249], "permissoes": [9]},
+    {"papelKey": -1, "descricao": "Analista de Projeto", "keysDasPermissoes": [], "permissoes": []},
+]
 TEAM_PAGE = """<form action="/equipes/" id="formEquipe"><input type="hidden" name="_csrf" value="csrf-3"/>
 <input type="hidden" name="equipeKey" value="8"/><input type="hidden" name="integrantes[3].usuarioKey" value="3"/>%s</form>
 <ul id="modal-integrantes"><li class="person ativa" data-usuario-key="3"></li><li class="person inativa" data-usuario-key="4"></li></ul>
@@ -473,6 +481,45 @@ class AdministracaoTest(WebTestCase):
             code, _, err = run("licencas", "incluir", "4", "PROJETO")
             self.assertEqual(code, 1)
             self.assertIn(message, err)
+
+    def role_routes(self, before, after, **user):
+        return {**self.user_routes(before, after, **user), "/papeis/tipo/ADMINISTRATIVO.ajax": WebResponse(ROLES, "/papeis")}
+
+    def test_papeis_listar_resolves_permission_names(self):
+        self.web(self.role_routes("", ""))
+        code, out, err = run("papeis", "listar")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(json.loads(out)[:2], [
+            {"papelKey": 1, "descricao": "Administrador", "permissoes": ["Cadastrar tag", "Criar tags de ticket"]},
+            {"papelKey": 4, "descricao": "Atendente", "permissoes": ["Cadastrar tag"]}])
+
+    def test_papel_resends_whole_form_keeping_other_roles(self):
+        base = USER_PAGE % (FOLLOWER + ROLE % 4, " selected")
+        holder = self.web(self.role_routes(base, USER_PAGE % (FOLLOWER + ROLE % 4 + ROLE % 1, " selected")))
+        code, out, err = run("papeis", "incluir", "4", "1")
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(sorted(self.posts(holder, "/usuarios/")[0]), sorted(USER_FIELDS + [
+            ("usuariosOrganizacao[0].seguidorDeTodosOsTickets", "on"), ("papeis", "4"), ("papeis", "1")]))
+        self.assertEqual(json.loads(out), {"usuarioKey": 4, "papelKey": 1, "papel": "Administrador", "alterado": True})
+
+    def test_papel_already_granted_or_simulated_does_not_post(self):
+        holder = self.web(self.role_routes(USER_PAGE % (ROLE % 4, " selected"), ""))
+        code, out, _ = run("papeis", "incluir", "4", "4")
+        self.assertEqual((code, json.loads(out)["alterado"]), (0, False))
+        code, out, _ = run("papeis", "incluir", "4", "1", "--simular")
+        self.assertEqual(code, 0)
+        self.assertIn({"campo": "papeis", "valor": "1"}, json.loads(out)["campos"])
+        self.assertEqual(self.posts(holder, "/usuarios/"), [])
+
+    def test_papel_refuses_unknown_project_analyst_and_unpreserved_fields(self):
+        cases = (("99", "", {}, "Papel 99 não encontrado"), ("-1", "", {}, "Analista de Projeto"),
+                 ("1", ROLE % -1, {}, "Analista de Projeto"), ("1", "", {"tags": ["a"]}, "tem tags"))
+        for role, current, user, message in cases:
+            holder = self.web(self.role_routes(USER_PAGE % (current, " selected"), "", **user))
+            code, _, err = run("papeis", "incluir", "4", role)
+            self.assertEqual(code, 1)
+            self.assertIn(message, err)
+            self.assertEqual(self.posts(holder, "/usuarios/"), [])
 
 
 if __name__ == "__main__":
