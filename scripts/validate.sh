@@ -36,6 +36,7 @@ EXPECTED_SKILLS=(
   optimize-e2e
   organize-agents
   plan
+  prd
   rfc
   ship-pr-to-deploy
   spec
@@ -65,6 +66,7 @@ const expectedSkills = [
   "optimize-e2e",
   "organize-agents",
   "plan",
+  "prd",
   "rfc",
   "ship-pr-to-deploy",
   "spec",

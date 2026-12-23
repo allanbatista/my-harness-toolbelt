@@ -8,7 +8,7 @@ Este repositório guarda plugins e skills locais para Codex e Claude Code. Cada 
 - `plugins/my-feature-workflow/.claude-plugin/plugin.json` e `.claude-plugin/marketplace.json`: manifesto do plugin e marketplace para o Claude Code. Mantenha `description` alinhada ao manifesto do Codex.
 - `plugins/my-feature-workflow/references/RUNTIME.md`: contrato de runtime e equivalência das ferramentas entre Codex e Claude Code. Nas skills, descreva operações genéricas e mantenha nomes de ferramentas só nessa tabela.
 - `plugins/my-feature-workflow/references/COMPACT_PLAN.md`: template e regras do perfil compacto.
-- `plugins/my-feature-workflow/skills/{skill-name}/SKILL.md`: instruções principais de cada skill (20 skills, catálogo único no `README.md`).
+- `plugins/my-feature-workflow/skills/{skill-name}/SKILL.md`: instruções principais de cada skill (21 skills, catálogo único no `README.md`).
 - `plugins/my-feature-workflow/skills/{skill-name}/agents/openai.yaml`: metadados de interface para o agente.
 - `plugins/my-feature-workflow/skills/{skill-name}/references/` e `scripts/`: recursos próprios da skill (`jev` e `worktree` têm scripts e testes).
 - `plugins/acelerato/`: plugin da skill `acelerato` para Codex e Claude Code (APIs públicas do Acelerato), com manifestos próprios, cliente `skills/acelerato/scripts/acelerato.py` e testes em `test/acelerato-plugin.test.js`. Não entra no pi package.
@@ -37,7 +37,7 @@ O repositório tem `package.json` (pi package + scripts) e testes em Node e Pyth
 # Testes automatizados do pacote (estrutura, scripts e descoberta Pi)
 npm test
 
-# Exigir CLI pi e confirmar a descoberta das 20 skills via /skill:*
+# Exigir CLI pi e confirmar a descoberta das 21 skills via /skill:*
 npm run test:pi
 
 # Instalar/reconciliar o pi package no usuário (~/.pi/agent/settings.json)
@@ -81,14 +81,14 @@ Validação mínima para mudanças no repositório:
 
 - `package.json` parseia, `name` é `my-harness-toolbelt`, contém `keywords: ["pi-package"]`, `pi.skills: ["./plugins/my-feature-workflow/skills"]` e `pi.extensions: ["./plugins/token-usage/extensions/token-usage.js"]`.
 - JSON dos manifestos parseia sem erro, `.codex-plugin/plugin.json` aponta `skills` para `./skills/` e `plugins/my-feature-workflow/.claude-plugin/plugin.json` mantém `name` e `description` alinhados.
-- Existem 20 skills em `plugins/my-feature-workflow/skills/` com frontmatter `name`/`description`, nome igual ao diretório e `agents/openai.yaml` correspondente.
+- Existem 21 skills em `plugins/my-feature-workflow/skills/` com frontmatter `name`/`description`, nome igual ao diretório e `agents/openai.yaml` correspondente.
 - Links relativos das skills e de `plugins/my-feature-workflow/references/RUNTIME.md` resolvem no repositório.
 - Não há cópia duplicada de `SKILL.md` nem diretórios `skills/` ou `references/` na raiz.
 - `./scripts/validate.sh` passa sem erro (sem efeitos colaterais fora do workspace).
 - `scripts/install.sh` é executável, passa em `bash -n` e os testes de `test/install-script.test.js` cobrem `install`, `update`, `status`, `remove` e `try` nos escopos global e local.
 - `npx skills-ref validate` passa em cada skill.
 - `npm test` passa (estrutura, scripts JEV/worktree e descoberta RPC das skills no Pi).
-- `npm run test:pi` confirma a descoberta real das 20 skills via `/skill:*` quando o CLI `pi` está disponível.
+- `npm run test:pi` confirma a descoberta real das 21 skills via `/skill:*` quando o CLI `pi` está disponível.
 
 Quando a mudança alterar o comportamento esperado do agente, exercite o caso de uso em uma sessão nova com as instruções atualizadas. Confira as ações executadas e o veredito. Para regras de aceite E2E, inclua um caso em que uma camada interna funciona e o uso solicitado falha, como uma API funcional com o botão da tela quebrado. A sessão deve exercitar a entrada solicitada, observar a falha e manter a entrega sem aceite.
 

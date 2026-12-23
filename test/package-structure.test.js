@@ -20,6 +20,7 @@ const EXPECTED = [
   "optimize-e2e",
   "organize-agents",
   "plan",
+  "prd",
   "rfc",
   "ship-pr-to-deploy",
   "spec",
@@ -155,6 +156,7 @@ test("shared runtime references exist and are used by the workflow skills", () =
     "manager-repetitive-work",
     "manifest",
     "plan",
+    "prd",
     "rfc",
     "ship-pr-to-deploy",
     "spec",
@@ -183,6 +185,7 @@ test("workflow semantics are preserved", () => {
   const validation = readSkill("validation");
   const ship = readSkill("ship-pr-to-deploy");
   const incident = readSkill("incident");
+  const prd = readSkill("prd");
   const rfc = readSkill("rfc");
   const jev = readSkill("jev");
   assert.match(manifest, /## Workflow — perfil full/);
@@ -203,6 +206,9 @@ test("workflow semantics are preserved", () => {
   assert.match(ship, /reviewer independente/i);
   assert.match(ship, /reviewed_sha = head_sha/);
   assert.match(incident, /Authorized scope:/);
+  assert.match(prd, /Template de documento padrão/);
+  assert.match(prd, /PRDs\/AAAA\/MM/);
+  assert.match(prd, /até 4 páginas/);
   assert.match(rfc, /Template de RFC/);
   assert.match(rfc, /Google Docs/);
   assert.match(rfc, /até 4 páginas|até 4/);
