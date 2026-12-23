@@ -1,0 +1,4 @@
+interface:
+  display_name: "PRD"
+  short_description: "Cria PRDs curtos e com imagens no Google Docs"
+  default_prompt: "Use $my-feature-workflow:prd para escrever este PRD como Google Doc a partir do template padrão, em PRDs/AAAA/MM no Drive, com imagens, requisitos com aceite e até 4 páginas."

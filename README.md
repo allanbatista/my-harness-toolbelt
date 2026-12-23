@@ -84,7 +84,7 @@ O script altera a versão em `.codex-plugin/plugin.json` e, para plugins listado
 
 ## Instalar no Pi
 
-O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com as mesmas 20 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
+O `package.json` da raiz expõe as skills de `plugins/my-feature-workflow/skills/` como pi package local (`keywords: ["pi-package"]`, `pi.skills`), com as mesmas 21 skills, referências e manifestos de `my-feature-workflow`. Use `scripts/install.sh` para instalar/reconciliar, atualizar, listar ou remover o pacote local no Pi. Por padrão o escopo é o usuário (`~/.pi/agent/settings.json`); com `--local` o script grava no projeto atual (`.pi/settings.json`, com `--approve`).
 
 ```bash
 # Instalar/reconciliar no usuário
@@ -136,6 +136,7 @@ Em uma sessão do Pi, a invocação explícita é `/skill:<nome>`, por exemplo `
 | `optimize-e2e` | `/skill:optimize-e2e` | Reduz o tempo dos lotes E2E com setup compartilhado, isolamento e medição |
 | `organize-agents` | `/skill:organize-agents` | Reorganiza `AGENTS.md` em guias e skills do projeto |
 | `plan` | `/skill:plan` | Cria plano compacto ou `plan.md` + `validation.md` juntos no full |
+| `prd` | `/skill:prd` | Cria PRDs curtos e com imagens como Google Docs no Drive, com revisão independente |
 | `rfc` | `/skill:rfc` | Cria RFCs curtas como Google Docs no Drive, com revisão independente |
 | `ship-pr-to-deploy` | `/skill:ship-pr-to-deploy` | Entrega o PR até deploy e GitHub Release com revisão paralela |
 | `spec` | `/skill:spec` | Cria/revisa `spec.md` e registra a instrução literal em `user-instructions.md` |
@@ -157,7 +158,7 @@ A fonte única de cada skill é `plugins/my-feature-workflow/skills/{skill}/SKIL
 | `node` + SDK TypeScript | extração AST de código TypeScript em `plugins/my-feature-workflow/skills/jev/scripts/review_code_ts.cjs` (`--typescript-module` ou instalado no repositório avaliado) |
 | `git`, `mkworktree` e `rmworktree` | operações de worktree isolado em `plugins/my-feature-workflow/skills/worktree/scripts/wt.sh` (os helpers ficam no `PATH` ou em `~/Apps/bin`) |
 | `gh` (GitHub CLI) | PR, revisão, CI, merge, tags e GitHub Release em `ship-pr-to-deploy` |
-| Conectores Google Drive e Google Docs | criação, cópia, edição e exportação de RFCs em `rfc` |
+| Conectores Google Drive e Google Docs | criação, cópia, edição e exportação de PRDs em `prd` e de RFCs em `rfc` |
 
 ### Variáveis de ambiente
 
@@ -190,5 +191,5 @@ O preço vem da tabela versionada `plugins/token-usage/pricing.json` (USD por 1M
 ```bash
 ./scripts/validate.sh   # estrutura, frontmatter, referências e skills-ref
 npm test                # testes de estrutura, scripts e descoberta via RPC do Pi
-npm run test:pi         # exige CLI pi e confirma a descoberta das 20 skills
+npm run test:pi         # exige CLI pi e confirma a descoberta das 21 skills
 ```
