@@ -3,11 +3,13 @@
 
 import base64
 import http.cookiejar
+import http.server
 import io
 import json
 import os
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.error
 import urllib.parse
@@ -520,6 +522,39 @@ class AdministracaoTest(WebTestCase):
             self.assertEqual(code, 1)
             self.assertIn(message, err)
             self.assertEqual(self.posts(holder, "/usuarios/"), [])
+
+
+class RedirectTest(unittest.TestCase):
+    """Dois servidores reais: a API redireciona o anexo para o armazenamento."""
+
+    def serve(self, name, status, headers, body):
+        received = self.received
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                received[name] = self.headers.get("Authorization"), self.headers.get("Accept")
+                self.send_response(status)
+                for key, value in {**headers, "Content-Length": str(len(body))}.items():
+                    self.send_header(key, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return f"http://127.0.0.1:{server.server_port}"
+
+    def test_redirect_does_not_carry_the_credential(self):
+        self.received = {}
+        storage = self.serve("storage", 200, {}, b"conteudo")
+        api = self.serve("api", 302, {"Location": storage + "/arquivo?assinatura=x"}, b"")
+        status, _, body = acelerato.send("GET", api + "/anexos/3", {"Authorization": "Basic segredo", "Accept": "*/*"})
+        self.assertEqual((status, body), (200, b"conteudo"))
+        self.assertEqual(self.received, {"api": ("Basic segredo", "*/*"), "storage": (None, "*/*")})
 
 
 if __name__ == "__main__":

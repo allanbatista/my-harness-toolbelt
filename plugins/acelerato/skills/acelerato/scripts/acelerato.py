@@ -56,7 +56,11 @@ def credentials():
 def send(method, url, headers=None, data=None):
     """Executa a requisição e repete apenas em 429, respeitando Retry-After."""
     for attempt in range(MAX_RETRIES + 1):
-        request = urllib.request.Request(url, data=data, method=method, headers=headers or {})
+        request = urllib.request.Request(url, data=data, method=method)
+        for name, value in (headers or {}).items():
+            # O download de anexo redireciona para outro serviço, que não pode receber a credencial.
+            add = request.add_unredirected_header if name.lower() == "authorization" else request.add_header
+            add(name, value)
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 return response.status, response.headers, response.read()
