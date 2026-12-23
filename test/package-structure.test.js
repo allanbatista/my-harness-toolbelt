@@ -29,7 +29,10 @@ const EXPECTED = [
   "validation",
   "worktree",
 ];
-const OTHER_PLUGIN_SKILLS = ["plugins/acelerato/skills/acelerato/SKILL.md"];
+const OTHER_PLUGIN_SKILLS = [
+  "plugins/acelerato/skills/acelerato/SKILL.md",
+  "plugins/acelerato/skills/acelerato-quebra-tarefas/SKILL.md",
+];
 
 function readFrontmatter(skillPath) {
   const content = fs.readFileSync(skillPath, "utf8");

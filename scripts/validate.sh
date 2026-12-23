@@ -125,6 +125,7 @@ const skillFiles = walk(root);
 const expectedPaths = new Set([
   ...expectedSkills.map((skill) => path.join(pluginDir, "skills", skill, "SKILL.md")),
   path.join(root, "plugins", "acelerato", "skills", "acelerato", "SKILL.md"),
+  path.join(root, "plugins", "acelerato", "skills", "acelerato-quebra-tarefas", "SKILL.md"),
 ]);
 if (skillFiles.length !== expectedPaths.size) {
   throw new Error(`expected ${expectedPaths.size} SKILL.md files in repo, found ${skillFiles.length}: ${skillFiles.join(", ")}`);
@@ -182,9 +183,11 @@ for skill in "${EXPECTED_SKILLS[@]}"; do
     log_line "$line" skills-validate
   done
 done
-log_line "--- acelerato ---" skills-validate
-(cd "$ROOT" && npx --yes skills-ref validate "./plugins/acelerato/skills/acelerato") 2>&1 | while IFS= read -r line; do
-  log_line "$line" skills-validate
+for skill in acelerato acelerato-quebra-tarefas; do
+  log_line "--- $skill ---" skills-validate
+  (cd "$ROOT" && npx --yes skills-ref validate "./plugins/acelerato/skills/$skill") 2>&1 | while IFS= read -r line; do
+    log_line "$line" skills-validate
+  done
 done
 
 log_section "Stale Pi-port residue check" stale-residue
